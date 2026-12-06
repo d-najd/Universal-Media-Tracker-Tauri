@@ -134,6 +134,10 @@ export default class PluginManager {
 		let config: LocalPluginConfig
 
 		// Errored plugins are loaded from scratch
+		//
+		//
+
+		// TODOOOOOOOO JUST GET THE URL AND PASS IT TO RESOLVER, THIS WILL CUT A LOT OF CODE
 		const pendingPlugin = this.plugins.find(
 			(o) => o.status === "stored-pending" && o.config.id === id,
 		)
@@ -144,26 +148,29 @@ export default class PluginManager {
 			config = await this.repository.readConfig(id)
 		}
 
-		let plugin: Plugin
+		const resolvedPlugin = await this.resolver.resolve(config.url)
 
-		if (config.loadedFrom === "plugin-source") {
-			const code = await this.repository.readCode(id)
-			plugin = await this.resolver.materializeFromCode(code)
-		} else {
-			// Loading from the handler seems less error prone since user may override the handler with another plugin
-			const pluginFactory = this.registry.getById(config.handlerId)
-
-			if (!pluginFactory) {
-				console.error(
-					`Failed to load plugin with id ${id}, missing handler factory with id ${config.handlerId}`,
-				)
-				// TODO perhaps set state as error? PluginEntry?
-				return
-			}
-
-			plugin = await pluginFactory.callback(config.url)
-			plugin.app = await getAppApi()
-		}
+		// Perhaps remove code from below since I use pluginResolver?
+		// let plugin: Plugin
+		//
+		// if (config.loadedFrom === "plugin-source") {
+		// 	const code = await this.repository.readCode(id)
+		// 	plugin = await this.resolver.materializeFromCode(code)
+		// } else {
+		// 	// Loading from the handler seems less error prone since user may override the handler with another plugin
+		// 	const pluginFactory = this.registry.getById(config.handlerId)
+		//
+		// 	if (!pluginFactory) {
+		// 		console.error(
+		// 			`Failed to load plugin with id ${id}, missing handler factory with id ${config.handlerId}`,
+		// 		)
+		// 		// TODO perhaps set state as error? PluginEntry?
+		// 		return
+		// 	}
+		//
+		// 	plugin = await pluginFactory.callback(config.url)
+		// 	plugin.app = await getAppApi()
+		// }
 
 		// Call onload, the spec may be othten before if the plugin was loaded (stored-pending?)
 
