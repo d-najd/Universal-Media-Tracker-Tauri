@@ -10,6 +10,7 @@ import {
 } from "@d-najd/universal-media-tracker-sdk"
 import HandlerRegistry from "./HandlerRegistry"
 import { ResolvedPlugin } from "./types/ResolvedPlugin"
+import { getPluginSpec } from "./pluginUtils"
 
 export default class PluginResolver {
 	constructor(
@@ -72,9 +73,7 @@ export default class PluginResolver {
 						handler.id,
 					)!
 
-					// eslint-disable-next-line @typescript-eslint/no-explicit-any
-					const spec = (await (plugin as any).getSpec()) as PluginSpec
-
+					const spec = await getPluginSpec(plugin)
 					const resolved: ResolvedPlugin = {
 						plugin: plugin,
 						spec: spec,
@@ -123,13 +122,13 @@ export default class PluginResolver {
 
 				if (response.status === "valid") {
 					const plugin = response.plugin
+					plugin.app = await this.getAppApi()
 
 					const pluginId = this.handlerRegistry.getOwnerById(
 						handler.id,
 					)!
 
-					// eslint-disable-next-line @typescript-eslint/no-explicit-any
-					const spec = (await (plugin as any).getSpec()) as PluginSpec
+					const spec = await getPluginSpec(plugin)
 
 					const resolved: ResolvedPlugin = {
 						plugin: plugin,

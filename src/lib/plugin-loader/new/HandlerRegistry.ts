@@ -43,6 +43,9 @@ export default class HandlerRegistry {
 		return this.getDedupedWithOwner().map((o) => o.handler)
 	}
 
+	/**
+	 * Get the id that a handler belongs to by handler's id
+	 */
 	getOwnerById(id: string): string | undefined {
 		const deduped = this.getDedupedWithOwner()
 		const found = deduped.find(

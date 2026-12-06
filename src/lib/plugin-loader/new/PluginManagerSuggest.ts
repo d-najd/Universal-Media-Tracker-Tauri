@@ -33,7 +33,7 @@ export default class PluginManager {
 	 * inserts into load order, and sets state to "stored-pending".
 	 * Does NOT activate/load the plugin.
 	 */
-	async registerOne(url: string): Promise<{
+	async register(url: string): Promise<{
 		ok: boolean
 		id?: string
 		error?: Error
@@ -41,28 +41,19 @@ export default class PluginManager {
 	}> {}
 
 	/**
-	 * Register multiple plugin URLs in batch.
-	 */
-	async registerPlugins(
-		urls: string[],
-	): Promise<
-		Array<{ url: string; ok: boolean; id?: string; error?: Error }>
-	> {}
-
-	/**
 	 * Load all user-enabled plugins in the authoritative manifest load order.
 	 */
 	async loadAll(): Promise<void> {}
 
 	/**
-	 * Load and activate a single plugin by ID.
-	 * Instantiates, sets plugin.app, runs plugin.onLoad(), and gets its spec.
+	 * Load, enable, and activate a single plugin by ID.
+	 * Persists status as enabled, instantiates, sets plugin.app, runs plugin.onLoad(), and gets its spec.
 	 */
 	async load(id: string): Promise<void> {}
 
 	/**
-	 * Deactivate and unload a single plugin by ID.
-	 * Runs spec.onUnload() and transitions entry to "stored-pending".
+	 * Deactivate, disable, and unload a single plugin by ID.
+	 * Runs spec.onUnload(), persists status as disabled, and transitions entry to "stored-pending".
 	 */
 	async unload(id: string): Promise<void> {}
 
@@ -70,16 +61,6 @@ export default class PluginManager {
 	 * Reload a plugin (unload + load).
 	 */
 	async reload(id: string): Promise<void> {}
-
-	/**
-	 * Enable a plugin (user intent). Persists config status and loads the plugin.
-	 */
-	async enable(id: string): Promise<void> {}
-
-	/**
-	 * Disable a plugin (user intent). Unloads the plugin and persists config status.
-	 */
-	async disable(id: string): Promise<void> {}
 
 	/**
 	 * Permanently remove a plugin. Unloads it, deletes files from disk,
