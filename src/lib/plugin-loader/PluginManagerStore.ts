@@ -18,7 +18,7 @@ import {
 	curPluginConfigPath,
 	curPluginFilePath,
 } from "@d-najd/universal-media-tracker-sdk"
-import LocalPluginSource from "@/app/plugins/LocalPluginSource"
+import LocalPluginSource from "@/app/plugins/BuiltinPluginSource"
 import getAppApi from "./appApiImpl"
 
 // TODO this is in a dire need of rework

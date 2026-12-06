@@ -1,20 +1,22 @@
 import {
 	LocalPluginConfig,
 	Plugin,
+	PluginConfig,
 	PluginSourceHandlerArgs,
 	PluginSourceHandlerResponse,
 } from "@d-najd/universal-media-tracker-sdk"
 
-const options: LocalPluginConfig = {
+const options: PluginConfig = {
 	logo: "",
-	id: "local-plugin-loader",
-	name: "Local Plugin Loader",
+	id: "builtin-plugin-loader",
+	name: "Builtin Plugin Loader",
 	version: "0.0.1",
-	status: "enabled",
-	url: "localhost",
-	handlerId: "Nan",
-	handlerPluginId: "Nan",
-	loadedFrom: "plugin-source",
+	// status: "enabled",
+	// url: "localhost",
+	// handlerId: "Nan",
+	// handlerPluginId: "Nan",
+	// loadedFrom: "plugin-source",
+	// priority: Number.NEGATIVE_INFINITY,
 }
 
 const plugin = new Plugin(options)
