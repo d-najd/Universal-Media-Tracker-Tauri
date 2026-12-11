@@ -4,7 +4,6 @@ import {
 	Plugin,
 	PluginFactoryHandlerArgs,
 	PluginFactoryHandlerResponse,
-	PluginSpec,
 	PluginSourceHandlerArgs,
 	PluginSourceHandlerResponse,
 } from "@d-najd/universal-media-tracker-sdk"

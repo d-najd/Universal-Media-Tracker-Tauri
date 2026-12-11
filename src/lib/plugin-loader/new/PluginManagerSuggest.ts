@@ -30,7 +30,7 @@ export default class PluginManager {
 
 	/**
 	 * Register a plugin from a URL. Resolves via resolver, persists config & bundle,
-	 * inserts into load order, and sets state to "stored-pending".
+	 * inserts into load order, and sets state to "stored".
 	 * Does NOT activate/load the plugin.
 	 */
 	async register(url: string): Promise<{
@@ -53,7 +53,7 @@ export default class PluginManager {
 
 	/**
 	 * Deactivate, disable, and unload a single plugin by ID.
-	 * Runs spec.onUnload(), persists status as disabled, and transitions entry to "stored-pending".
+	 * Runs spec.onUnload(), persists status as disabled, and transitions entry to "stored".
 	 */
 	async unload(id: string): Promise<void> {}
 

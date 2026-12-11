@@ -7,9 +7,9 @@ import {
 /**
  * In-memory state of a plugin known to the PluginManager.
  *
- *   unresolved ──resolve──► stored-pending ──load──► enabled
- *        │                        ▲                    │
- *        │                        └─────unload─────────┘
+ *   unresolved ──resolve──► stored ──load──► enabled
+ *        │                        ▲              │
+ *        │                        └─────unload───┘
  *        │
  *        └──resolve fails──► error
  *
@@ -26,14 +26,14 @@ type PluginEntry =
 	  }
 	/** On disk, not loaded. Becomes `enabled` on next load, if user-enabled. */
 	| {
-			readonly status: "stored-pending"
+			readonly status: "stored" // TODO perhaps rename to just stored?
 			readonly config: LocalPluginConfig
 	  }
-	/** URL known, not yet resolved or persisted. */
-	| {
-			readonly status: "unresolved"
-			readonly url: string
-	  }
+	/** URL known, not yet resolved or persisted. */ // TODO check if this is needed
+	// | {
+	// 		readonly status: "unresolved"
+	// 		readonly url: string
+	//   }
 	/** Resolution or activation failed. `config` present if failure was post-persist. */
 	| {
 			readonly status: "error"

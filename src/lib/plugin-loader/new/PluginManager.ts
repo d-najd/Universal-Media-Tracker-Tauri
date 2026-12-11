@@ -3,11 +3,7 @@ import PluginResolver from "./PluginResolver"
 import PluginEntry from "./types/PluginEntry"
 import PluginManifest from "./types/PluginManifest"
 import LocalPluginSource from "@/app/plugins/BuiltinPluginSource"
-import {
-	LocalPluginConfig,
-	Plugin,
-	PluginSpec,
-} from "@d-najd/universal-media-tracker-sdk"
+import { LocalPluginConfig } from "@d-najd/universal-media-tracker-sdk"
 import getAppApi from "../appApiImpl"
 import basePlugins from "@/app/plugins/basePlugins"
 import { effectivePluginPriority } from "./types/PluginPriority"
@@ -31,6 +27,8 @@ class PluginRegisterError extends PluginError {
 export default class PluginManager {
 	private plugins: PluginEntry[] = []
 	private manifest!: PluginManifest
+	// TODO put states and write at which state each method can be used, perhaps use state management like in android
+	private state: "" | "loaded"
 
 	constructor(
 		private repository: PluginRepository,
@@ -52,14 +50,25 @@ export default class PluginManager {
 		}
 	}
 
-	// Duplicate url detection?
 	// TODO return type? bool if simple? or list? or make this one by one?
-	//
+	// TODO on error remove invalid persisted state if any?
+	/*
+	 * Registers plugin with status: "disabled"
+	 *
+	 * @see load()
+	 */
 	private async register(url: string) {
 		const alreadyExists = this.plugins.some(
 			(o) => this.getPluginUrl(o) === url,
 		)
 		if (alreadyExists) return
+
+		if (!this.didAllPluginsLoad()) {
+			console.error(
+				`All persisted plugins must load before registering new ones!`,
+			)
+			return
+		}
 
 		try {
 			const resolvedPlugin = await this.resolver.resolve(url)
@@ -85,34 +94,90 @@ export default class PluginManager {
 				),
 			}
 
+			const pluginEntry: PluginEntry = {
+				status: "stored",
+				config: localPluginConfig,
+			}
+
+			const loadOrderInsertionIndex = this.getLoadOrderInsertionIndex(
+				pluginEntry.config.priority,
+			)
+
 			if (resolvedPlugin.loadedFrom === "plugin-source") {
 				await this.repository.writeCode(
 					localPluginConfig.id,
 					resolvedPlugin.code!,
 				)
 			}
+
 			await this.repository.writeConfig(localPluginConfig)
 
-			// Update manifest load order
-			// Do this by checking whether all the plugins in loadOrder are loaded first if not crash since that is invalid state
-			// can't check the load order if plugin is not loaded. so I know the correct insert position
-			//
-			// Update in-memory state (this.plugins)
+			this.manifest.loadOrder.splice(
+				loadOrderInsertionIndex,
+				0,
+				pluginEntry.config.id,
+			)
+
+			await this.repository.writeManifest(this.manifest)
+
+			this.plugins.push(pluginEntry)
 		} catch (e) {
 			console.error(e)
 		}
 	}
 
 	/**
+	 * Determines the correct insertion index for a new plugin in the load order
+	 * based on its priority, respecting existing plugins in the load order.
+	 *
+	 * @throws {Error} If a plugin listed in manifest.loadOrder is not currently loaded in memory.
+	 */
+	private getLoadOrderInsertionIndex(priority: number): number {
+		let position = 0
+
+		for (const id of this.manifest.loadOrder) {
+			const existingEntry = this.plugins.find((o) => o.config?.id === id)
+
+			if (!existingEntry || !existingEntry.config) {
+				throw new Error(
+					`Invalid state: Plugin with ID ${id} is in manifest.loadOrder but is not loaded in memory.`,
+				)
+			}
+
+			if (existingEntry.config.priority < priority) {
+				break
+			}
+
+			position++
+		}
+
+		return position
+	}
+
+	private async didAllPluginsLoad() {
+		const activeLoadOrder = await this.getActiveLoadOrder()
+		const enabledIds = this.plugins
+			.map((o) => o.config?.id)
+			.filter((o) => o != undefined)
+
+		return activeLoadOrder.every((l) => enabledIds.some((o) => o === l))
+	}
+
+	/**
 	 * Load all user-enabled plugins in the authoritative manifest load order.
 	 */
-	async loadAll(): Promise<void> {}
+	private async loadAll(): Promise<void> {
+		const pluginIds = this.manifest.loadOrder
+
+		for (const pluginId in pluginIds) {
+		}
+	}
 
 	/**
 	 * Load and activate a single plugin by ID.
 	 * Instantiates, sets plugin.app, runs plugin.onLoad(), and gets its spec.
 	 */
-	async load(id: string): Promise<void> {
+	async enable(id: string): Promise<void> {
 		if (!(await this.repository.exists(id))) {
 			console.error(
 				`Plugin with ${id} can't be loaded since it is not saved`,
@@ -133,70 +198,82 @@ export default class PluginManager {
 
 		let config: LocalPluginConfig
 
-		// Errored plugins are loaded from scratch
-		//
-		//
-
-		// TODOOOOOOOO JUST GET THE URL AND PASS IT TO RESOLVER, THIS WILL CUT A LOT OF CODE
 		const pendingPlugin = this.plugins.find(
-			(o) => o.status === "stored-pending" && o.config.id === id,
+			(o) => o.status === "stored" && o.config.id === id,
 		)
-
-		if (pendingPlugin && pendingPlugin.status === "stored-pending") {
+		if (pendingPlugin && pendingPlugin.status === "stored") {
 			config = pendingPlugin.config
 		} else {
+			// Errored plugins are loaded from scratch
 			config = await this.repository.readConfig(id)
 		}
 
 		const resolvedPlugin = await this.resolver.resolve(config.url)
 
-		// Perhaps remove code from below since I use pluginResolver?
-		// let plugin: Plugin
-		//
-		// if (config.loadedFrom === "plugin-source") {
-		// 	const code = await this.repository.readCode(id)
-		// 	plugin = await this.resolver.materializeFromCode(code)
-		// } else {
-		// 	// Loading from the handler seems less error prone since user may override the handler with another plugin
-		// 	const pluginFactory = this.registry.getById(config.handlerId)
-		//
-		// 	if (!pluginFactory) {
-		// 		console.error(
-		// 			`Failed to load plugin with id ${id}, missing handler factory with id ${config.handlerId}`,
-		// 		)
-		// 		// TODO perhaps set state as error? PluginEntry?
-		// 		return
-		// 	}
-		//
-		// 	plugin = await pluginFactory.callback(config.url)
-		// 	plugin.app = await getAppApi()
-		// }
+		let pluginEntry: PluginEntry
+		if (!resolvedPlugin) {
+			console.warn(`Failed to load plugin with id ${id}`)
+			pluginEntry = {
+				status: "error",
+				url: config.url,
+				config: config,
+				error: new Error(
+					`No handler is able to load plugin with url ${config.url}`,
+				),
+			}
+		} else {
+			await resolvedPlugin.spec.onLoad()
 
-		// Call onload, the spec may be othten before if the plugin was loaded (stored-pending?)
+			pluginEntry = {
+				status: "enabled",
+				plugin: resolvedPlugin.plugin,
+				spec: resolvedPlugin.spec,
+				config: config,
+			}
+		}
 
-		// TODO make sure all states, error, enabled, and the other 2 are properly handled
-
-		// TODO perhaps check before if it exists in disabed plugins?
-		//
-
-		// const config = await this.repository.readConfig(id)
-		//
-		// if (config.loadedFrom) {
-		//
-		// }
+		this.plugins = this.plugins.filter(
+			(o) => this.getPluginUrl(o) !== config.url,
+		)
+		this.plugins.push(pluginEntry)
 	}
 
 	private getPluginUrl(entry: PluginEntry): string {
-		if (entry.status === "enabled" || entry.status === "stored-pending") {
+		if (entry.status === "enabled" || entry.status === "stored") {
 			return entry.config.url
-		} else if (entry.status === "unresolved" || entry.status === "error") {
+		} else if (entry.status === "error") {
 			return entry.url
 		} else {
 			throw new PluginError("unknown entry status " + entry)
 		}
 	}
 
-	private async initializeBasePlugins() {}
+	/**
+	 * Whether the plugin is marked as enabled in the pluginConfig, I.E marked for loading
+	 */
+	private async isPluginUserEnabled(id: string) {
+		let config = this.plugins.find((o) => o.config?.id === id)?.config
+
+		if (!config) {
+			config = await this.repository.readConfig(id)
+		}
+
+		return config.status === "enabled"
+	}
+
+	/**
+	 * @see isPluginUserEnabled
+	 */
+	private async getActiveLoadOrder(): Promise<string[]> {
+		const results = await Promise.all(
+			this.manifest.loadOrder.map(async (id) => ({
+				id,
+				isEnabled: await this.isPluginUserEnabled(id),
+			})),
+		)
+
+		return results.filter((r) => r.isEnabled).map((r) => r.id)
+	}
 
 	// NOTE there is no validation for LocalPluginSource
 	private async loadBuiltinPluginSource() {
