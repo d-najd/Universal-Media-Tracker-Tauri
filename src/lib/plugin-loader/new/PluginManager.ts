@@ -1,4 +1,3 @@
-import PluginRepository from "./PluginRepository"
 import PluginResolver from "./PluginResolver"
 import PluginEntry from "./types/PluginEntry"
 import PluginManifest from "./types/PluginManifest"
@@ -9,6 +8,7 @@ import basePlugins from "@/app/plugins/basePlugins"
 import { effectivePluginPriority } from "./types/PluginPriority"
 import HandlerRegistry from "./HandlerRegistry"
 import { getPluginSpec } from "./pluginUtils"
+import PluginRepository from "./PluginRepository"
 
 class PluginError extends Error {
 	constructor(message: string) {
@@ -28,7 +28,11 @@ export default class PluginManager {
 	private plugins: PluginEntry[] = []
 	private manifest!: PluginManifest
 	// TODO put states and write at which state each method can be used, perhaps use state management like in android
-	private state: "" | "loaded"
+	private state:
+		| "idle"
+		| "initializingMetadata"
+		| "initializingPlugins"
+		| "ready" = "idle"
 
 	constructor(
 		private repository: PluginRepository,
@@ -37,11 +41,27 @@ export default class PluginManager {
 	) {}
 
 	async init(): Promise<void> {
+		this.state = "initializingMetadata"
 		this.manifest = await this.repository.readManifest()
 
 		await this.loadBuiltinPluginSource()
 
-		// TODO load the plugins from load order, I.E persisted here in case basePluginsInitialized was not updated
+		for (const id in this.manifest.loadOrder) {
+			this.hydratePlugin(id)
+		}
+
+		this.state = "initializingPlugins"
+
+		for (const id in this.manifest.loadOrder) {
+			const hydratedPlugin = this.plugins.find((o) =>
+				this.isSamePlugin(o, { id: id }),
+			)
+			if (hydratedPlugin?.config?.status === "enabled") {
+				this.load(id)
+			}
+		}
+
+		this.state = "ready"
 
 		if (!this.manifest.basePluginsInitialized) {
 			for (const url in basePlugins) {
@@ -54,21 +74,22 @@ export default class PluginManager {
 	// TODO on error remove invalid persisted state if any?
 	/*
 	 * Registers plugin with status: "disabled"
+	 * Also hydrates the plugin so it can be enabled straight away
 	 *
-	 * @see load()
+	 * @see load
 	 */
-	private async register(url: string) {
-		const alreadyExists = this.plugins.some(
-			(o) => this.getPluginUrl(o) === url,
-		)
-		if (alreadyExists) return
-
-		if (!this.didAllPluginsLoad()) {
+	async register(url: string) {
+		if (this.state !== "ready") {
 			console.error(
 				`All persisted plugins must load before registering new ones!`,
 			)
 			return
 		}
+
+		const alreadyExists = this.plugins.some((o) =>
+			this.isSamePlugin(o, { url: url }),
+		)
+		if (alreadyExists) return
 
 		try {
 			const resolvedPlugin = await this.resolver.resolve(url)
@@ -95,7 +116,7 @@ export default class PluginManager {
 			}
 
 			const pluginEntry: PluginEntry = {
-				status: "stored",
+				status: "stored-pending",
 				config: localPluginConfig,
 			}
 
@@ -127,6 +148,205 @@ export default class PluginManager {
 	}
 
 	/**
+	 * Enables plugin if its not enabled and loads it fully
+	 *
+	 * Errored plugins must be re-hydrated
+	 */
+	async load(id: string) {
+		if (this.state !== "initializingPlugins" && this.state !== "ready") {
+			console.error(
+				"Plugins can only be enabled during initializingPlugins or ready state",
+			)
+			return
+		}
+
+		const pendingPluginEntry = this.plugins.find((o) =>
+			this.isSamePlugin(o, { id: id }),
+		)
+
+		if (!pendingPluginEntry) {
+			console.error(
+				`plugin with id ${id} is not hydrated and thus can't be loaded/enabled`,
+			)
+			return
+		} else if (pendingPluginEntry.status === "loaded") {
+			console.warn(`Plugin with id ${id} is already enabled`)
+			return
+		} else if (pendingPluginEntry.status === "error") {
+			console.error(
+				`Plugin with id ${id} errored and thus needs to be rehydrated`,
+			)
+			return
+		}
+
+		const config = pendingPluginEntry.config
+		const resolvedPlugin = await this.resolver.resolve(config.url)
+
+		let pluginEntry: PluginEntry
+		if (resolvedPlugin) {
+			await resolvedPlugin.spec.onLoad()
+
+			const newConfig: LocalPluginConfig = {
+				...config,
+				status: "enabled",
+			}
+			await this.repository.writeConfig(newConfig)
+
+			pluginEntry = {
+				status: "loaded",
+				plugin: resolvedPlugin.plugin,
+				spec: resolvedPlugin.spec,
+				config: config,
+			}
+		} else {
+			console.warn(`Failed to load plugin with id ${id}`)
+			pluginEntry = {
+				status: "error",
+				url: config.url,
+				id: id,
+				config: config,
+				error: new Error(
+					`No handler is able to load plugin with url ${config.url}`,
+				),
+			}
+		}
+
+		this.plugins = this.plugins.filter(
+			(o) => !this.isSamePlugin(o, { config: config }),
+		)
+		this.plugins.push(pluginEntry!)
+	}
+
+	async unload(id: string) {
+		if (this.state !== "ready") {
+			console.error("Plugins can only be enabled during ready state")
+			return
+		}
+
+		let pluginEntry = this.plugins.find((o) =>
+			this.isSamePlugin(o, { id: id }),
+		)
+		if (!pluginEntry) {
+			console.error(
+				`plugin with id ${id} is not hydrated and thus can't be disabled`,
+			)
+			return
+		} else if (pluginEntry.status === "stored-pending") {
+			console.warn(
+				`Plugin with id ${id} must be loaded for it to be disabled, it may be user enabled but not loaded yet but in that case it's invalid state since when state is ready all plugins should be loaded`,
+			)
+			return
+		} else if (pluginEntry.status === "error") {
+			console.error(
+				`Plugin with id ${id} errored and thus needs to be rehydrated`,
+			)
+			return
+		}
+
+		await pluginEntry.spec.onUnload()
+
+		const newConfig: LocalPluginConfig = {
+			...pluginEntry.config,
+			status: "disabled",
+		}
+		await this.repository.writeConfig(newConfig)
+
+		pluginEntry = {
+			status: "stored-pending",
+			config: pluginEntry.config,
+		}
+
+		this.plugins = this.plugins.filter(
+			(o) => !this.isSamePlugin(o, { config: pluginEntry.config }),
+		)
+		this.plugins.push(pluginEntry!)
+	}
+
+	private async hydratePlugin(id: string) {
+		if (this.state !== "initializingMetadata") {
+			console.error(
+				"Hydrating plugins must be done in state initializingMetadata",
+			)
+			return
+		}
+
+		if (!(await this.repository.exists(id))) {
+			console.error(
+				`Plugin with ${id} can't be loaded since it is not saved`,
+			)
+			return
+		}
+
+		if (
+			this.plugins.find(
+				(o) =>
+					(o.status === "loaded" || o.status === "stored-pending") &&
+					this.isSamePlugin(o, { id: id }),
+			)
+		) {
+			console.warn(
+				`Plugin with ${id} is already enabled/loaded, skipping`,
+			)
+			return
+		}
+
+		let pluginEntry: PluginEntry
+		let config: LocalPluginConfig
+
+		try {
+			config = await this.repository.readConfig(id)
+			pluginEntry = {
+				status: "stored-pending",
+				config: config,
+			}
+		} catch (e) {
+			console.warn(
+				`Failed to load persisted plugin with id ${id} with error ${e}`,
+			)
+			pluginEntry = {
+				status: "error",
+				id: id,
+				error: new Error(
+					`No handler is able to load plugin with id ${id}`,
+				),
+			}
+		}
+
+		this.plugins = this.plugins.filter(
+			(o) => !this.isSamePlugin(o, { config: config }),
+		)
+		this.plugins.push(pluginEntry!)
+	}
+
+	/**
+	 * Determines whether a plugin entry matches a target configuration, ID, or URL.
+	 *
+	 * @param entry - The plugin entry being evaluated.
+	 * @param options - Target criteria to match against (config, id, or url).
+	 * @returns true if the entry matches the target criteria, false otherwise.
+	 */
+	private isSamePlugin(
+		entry: PluginEntry,
+		options: {
+			config?: LocalPluginConfig
+			id?: string
+			url?: string
+		},
+	): boolean {
+		const targetId = options.config?.id || options.id
+		const targetUrl = options.config?.url || options.url
+
+		const entryId =
+			entry.config?.id || (entry.status === "error" && entry.id)
+		const entryUrl = this.getPluginUrl(entry)
+
+		return (
+			(targetId !== undefined && entryId === targetId) ||
+			(targetUrl !== undefined && entryUrl === targetUrl)
+		)
+	}
+
+	/**
 	 * Determines the correct insertion index for a new plugin in the load order
 	 * based on its priority, respecting existing plugins in the load order.
 	 *
@@ -135,13 +355,22 @@ export default class PluginManager {
 	private getLoadOrderInsertionIndex(priority: number): number {
 		let position = 0
 
+		if (this.state !== "initializingPlugins" && this.state !== "ready") {
+			throw new Error(
+				"metadata must be initialized before determining loadOrder",
+			)
+		}
+
 		for (const id of this.manifest.loadOrder) {
-			const existingEntry = this.plugins.find((o) => o.config?.id === id)
+			const existingEntry = this.plugins.find((o) =>
+				this.isSamePlugin(o, { id: id }),
+			)
 
 			if (!existingEntry || !existingEntry.config) {
-				throw new Error(
-					`Invalid state: Plugin with ID ${id} is in manifest.loadOrder but is not loaded in memory.`,
+				console.error(
+					`Plugin with ID ${id} is in manifest.loadOrder but is not loaded in memory.`,
 				)
+				continue
 			}
 
 			if (existingEntry.config.priority < priority) {
@@ -154,125 +383,17 @@ export default class PluginManager {
 		return position
 	}
 
-	private async didAllPluginsLoad() {
-		const activeLoadOrder = await this.getActiveLoadOrder()
-		const enabledIds = this.plugins
-			.map((o) => o.config?.id)
-			.filter((o) => o != undefined)
-
-		return activeLoadOrder.every((l) => enabledIds.some((o) => o === l))
-	}
-
-	/**
-	 * Load all user-enabled plugins in the authoritative manifest load order.
-	 */
-	private async loadAll(): Promise<void> {
-		const pluginIds = this.manifest.loadOrder
-
-		for (const pluginId in pluginIds) {
-		}
-	}
-
-	/**
-	 * Load and activate a single plugin by ID.
-	 * Instantiates, sets plugin.app, runs plugin.onLoad(), and gets its spec.
-	 */
-	async enable(id: string): Promise<void> {
-		if (!(await this.repository.exists(id))) {
-			console.error(
-				`Plugin with ${id} can't be loaded since it is not saved`,
-			)
-			return
-		}
-
-		if (
-			this.plugins.find(
-				(o) => o.status === "enabled" && o.config.id === id,
-			)
-		) {
-			console.warn(
-				`Plugin with ${id} is already enabled/loaded, skipping`,
-			)
-			return
-		}
-
-		let config: LocalPluginConfig
-
-		const pendingPlugin = this.plugins.find(
-			(o) => o.status === "stored" && o.config.id === id,
-		)
-		if (pendingPlugin && pendingPlugin.status === "stored") {
-			config = pendingPlugin.config
-		} else {
-			// Errored plugins are loaded from scratch
-			config = await this.repository.readConfig(id)
-		}
-
-		const resolvedPlugin = await this.resolver.resolve(config.url)
-
-		let pluginEntry: PluginEntry
-		if (!resolvedPlugin) {
-			console.warn(`Failed to load plugin with id ${id}`)
-			pluginEntry = {
-				status: "error",
-				url: config.url,
-				config: config,
-				error: new Error(
-					`No handler is able to load plugin with url ${config.url}`,
-				),
-			}
-		} else {
-			await resolvedPlugin.spec.onLoad()
-
-			pluginEntry = {
-				status: "enabled",
-				plugin: resolvedPlugin.plugin,
-				spec: resolvedPlugin.spec,
-				config: config,
-			}
-		}
-
-		this.plugins = this.plugins.filter(
-			(o) => this.getPluginUrl(o) !== config.url,
-		)
-		this.plugins.push(pluginEntry)
-	}
-
-	private getPluginUrl(entry: PluginEntry): string {
-		if (entry.status === "enabled" || entry.status === "stored") {
+	private getPluginUrl(entry: PluginEntry): string | null {
+		if (entry.status === "loaded" || entry.status === "stored-pending") {
 			return entry.config.url
 		} else if (entry.status === "error") {
-			return entry.url
+			if (entry.url) {
+				return entry.url
+			}
+			return null
 		} else {
 			throw new PluginError("unknown entry status " + entry)
 		}
-	}
-
-	/**
-	 * Whether the plugin is marked as enabled in the pluginConfig, I.E marked for loading
-	 */
-	private async isPluginUserEnabled(id: string) {
-		let config = this.plugins.find((o) => o.config?.id === id)?.config
-
-		if (!config) {
-			config = await this.repository.readConfig(id)
-		}
-
-		return config.status === "enabled"
-	}
-
-	/**
-	 * @see isPluginUserEnabled
-	 */
-	private async getActiveLoadOrder(): Promise<string[]> {
-		const results = await Promise.all(
-			this.manifest.loadOrder.map(async (id) => ({
-				id,
-				isEnabled: await this.isPluginUserEnabled(id),
-			})),
-		)
-
-		return results.filter((r) => r.isEnabled).map((r) => r.id)
 	}
 
 	// NOTE there is no validation for LocalPluginSource
@@ -293,7 +414,7 @@ export default class PluginManager {
 			}
 
 			const pluginEntry: PluginEntry = {
-				status: "enabled",
+				status: "loaded",
 				plugin: plugin,
 				spec: spec,
 				config: config,

@@ -7,9 +7,9 @@ import {
 /**
  * In-memory state of a plugin known to the PluginManager.
  *
- *   unresolved ──resolve──► stored ──load──► enabled
- *        │                        ▲              │
- *        │                        └─────unload───┘
+ *   unresolved ──resolve──► stored ──load(hydrate)──► enabled
+ *        │                        ▲                     │
+ *        │                        └────────unload───────┘
  *        │
  *        └──resolve fails──► error
  *
@@ -19,25 +19,21 @@ import {
 type PluginEntry =
 	/** Loaded, instance in memory, `onLoad()` has run. */
 	| {
-			readonly status: "enabled"
+			readonly status: "loaded"
 			readonly plugin: Plugin
 			readonly spec: PluginSpec
 			readonly config: LocalPluginConfig
 	  }
 	/** On disk, not loaded. Becomes `enabled` on next load, if user-enabled. */
 	| {
-			readonly status: "stored" // TODO perhaps rename to just stored?
+			readonly status: "stored-pending"
 			readonly config: LocalPluginConfig
 	  }
-	/** URL known, not yet resolved or persisted. */ // TODO check if this is needed
-	// | {
-	// 		readonly status: "unresolved"
-	// 		readonly url: string
-	//   }
 	/** Resolution or activation failed. `config` present if failure was post-persist. */
 	| {
 			readonly status: "error"
-			readonly url: string
+			readonly url?: string
+			readonly id?: string
 			readonly config?: LocalPluginConfig
 			readonly error: Error
 	  }
