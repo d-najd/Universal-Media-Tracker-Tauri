@@ -2,11 +2,9 @@ import PluginResolver from "./PluginResolver"
 import PluginEntry from "./types/PluginEntry"
 import PluginManifest from "./types/PluginManifest"
 import LocalPluginSource from "@/app/plugins/BuiltinPluginSource"
-import { LocalPluginConfig } from "@d-najd/universal-media-tracker-sdk"
-import getAppApi from "../appApiImpl"
+import { AppApi, LocalPluginConfig } from "@d-najd/universal-media-tracker-sdk"
 import basePlugins from "@/app/plugins/basePlugins"
 import { effectivePluginPriority } from "./types/PluginPriority"
-import HandlerRegistry from "./HandlerRegistry"
 import { getPluginSpec } from "./pluginUtils"
 import PluginRepository from "./PluginRepository"
 
@@ -37,7 +35,8 @@ export default class PluginManager {
 	constructor(
 		private repository: PluginRepository,
 		private resolver: PluginResolver,
-		private registry: HandlerRegistry,
+		private getAppApi: () => Promise<AppApi>,
+		private defaultBasePlugins: string[] = basePlugins,
 	) {}
 
 	async init(): Promise<void> {
@@ -64,7 +63,7 @@ export default class PluginManager {
 		this.state = "ready"
 
 		if (!this.manifest.basePluginsInitialized) {
-			for (const url in basePlugins) {
+			for (const url in this.defaultBasePlugins) {
 				this.register(url)
 			}
 		}
@@ -262,6 +261,16 @@ export default class PluginManager {
 		this.plugins.push(pluginEntry!)
 	}
 
+	getActiveSpecs() {
+		return this.plugins
+			.filter((o) => o.status === "loaded")
+			.map((o) => o.spec)
+	}
+
+	getConfigs(): LocalPluginConfig[] {
+		return this.plugins.map((o) => o.config)
+	}
+
 	private async hydratePlugin(id: string) {
 		if (this.state !== "initializingMetadata") {
 			console.error(
@@ -400,7 +409,7 @@ export default class PluginManager {
 	private async loadBuiltinPluginSource() {
 		try {
 			const plugin = LocalPluginSource
-			plugin.app = await getAppApi()
+			plugin.app = await this.getAppApi()
 
 			const spec = await getPluginSpec(plugin)
 			const config: LocalPluginConfig = {
