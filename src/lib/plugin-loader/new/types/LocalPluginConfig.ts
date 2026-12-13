@@ -1,10 +1,17 @@
-// import { PublicPluginConfig } from "@d-najd/universal-media-tracker-sdk"
+import { PluginConfig } from "@d-najd/universal-media-tracker-sdk"
 
-// TODO this needs to be rewritten, should not extend PluginState (ex PublicPluginConfig) just PluginConfig
+/**
+ * The persisted manifest on the disk after the app has touched it
+ *
+ * @see PluginState for docs
+ */
+type LocalPluginConfig = PluginConfig & {
+	readonly status: "enabled" | "disabled"
+	readonly url: string
+	readonly handlerId: string
+	readonly handlerPluginId: string
+	readonly loadedFrom: "plugin-factory" | "plugin-source"
+	readonly priority: number
+}
 
-// /**
-//  * The persisted manifest on the disk after the app has touched it
-//  */
-// type LocalPluginConfig = PublicPluginConfig & {}
-
-// export default LocalPluginConfig
+export default LocalPluginConfig

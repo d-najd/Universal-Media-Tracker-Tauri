@@ -1,11 +1,11 @@
 import {
-	Handler,
 	AppApi,
 	Plugin,
 	PluginFactoryHandlerArgs,
 	PluginFactoryHandlerResponse,
 	PluginSourceHandlerArgs,
 	PluginSourceHandlerResponse,
+	PublicHandler,
 } from "@d-najd/universal-media-tracker-sdk"
 import HandlerRegistry from "./HandlerRegistry"
 import { ResolvedPlugin } from "./types/ResolvedPlugin"
@@ -41,7 +41,7 @@ export default class PluginResolver {
 	}
 
 	private async trySources(url: string): Promise<ResolvedPlugin | null> {
-		const handlers: Handler<
+		const handlers: readonly PublicHandler<
 			PluginSourceHandlerArgs,
 			PluginSourceHandlerResponse
 		>[] = this.handlerRegistry.getByType("plugin-source")
@@ -68,16 +68,12 @@ export default class PluginResolver {
 				if (response.status === "valid") {
 					const plugin = await this.materializeFromCode(response.code)
 
-					const pluginId = this.handlerRegistry.getOwnerById(
-						handler.id,
-					)!
-
 					const spec = await getPluginSpec(plugin)
 					const resolved: ResolvedPlugin = {
 						plugin: plugin,
 						spec: spec,
 						handlerId: handler.id,
-						handlerPluginId: pluginId,
+						handlerPluginId: handler.pluginId,
 						loadedFrom: "plugin-source",
 					}
 
@@ -95,7 +91,7 @@ export default class PluginResolver {
 	}
 
 	private async tryFactories(url: string): Promise<ResolvedPlugin | null> {
-		const handlers: Handler<
+		const handlers: readonly PublicHandler<
 			PluginFactoryHandlerArgs,
 			PluginFactoryHandlerResponse
 		>[] = this.handlerRegistry.getByType("plugin-factory")
@@ -123,17 +119,13 @@ export default class PluginResolver {
 					const plugin = response.plugin
 					plugin.app = await this.getAppApi()
 
-					const pluginId = this.handlerRegistry.getOwnerById(
-						handler.id,
-					)!
-
 					const spec = await getPluginSpec(plugin)
 
 					const resolved: ResolvedPlugin = {
 						plugin: plugin,
 						spec: spec,
 						handlerId: handler.id,
-						handlerPluginId: pluginId,
+						handlerPluginId: handler.pluginId,
 						loadedFrom: "plugin-factory",
 					}
 

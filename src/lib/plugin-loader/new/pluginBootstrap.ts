@@ -3,7 +3,7 @@ import PluginManager from "./PluginManager"
 import PluginRepository from "./PluginRepository"
 import HandlerRegistry from "./HandlerRegistry"
 import PluginResolver from "./PluginResolver"
-import getAppApi from "../appApiImpl"
+import getAppApi from "./appApiImpl"
 
 let managerInstance: PluginManager | null = null
 let handlerRegistry: HandlerRegistry | null = null
@@ -15,7 +15,11 @@ export async function bootstrapPlugins(): Promise<PluginManager> {
 	const repository = new PluginRepository(storage.paths)
 
 	handlerRegistry = new HandlerRegistry(
-		() => managerInstance?.getActiveSpecs() ?? [],
+		() =>
+			managerInstance
+				?.getPluginEntries()
+				.filter((o) => o.status === "loaded")
+				.map((o) => o.spec) ?? [],
 	)
 
 	const resolver = new PluginResolver(handlerRegistry, () => getAppApi())

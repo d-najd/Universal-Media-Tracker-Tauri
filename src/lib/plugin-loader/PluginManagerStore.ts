@@ -70,7 +70,7 @@ export default class PluginManagerStore {
 	 */
 	static async registerPlugins(
 		markForLoading = true,
-		...descriptors: PluginDescriptor[]
+		...descriptors: readonly PluginDescriptor[]
 	) {
 		const descriptorsFailedLoading: PluginDescriptor[] = []
 		for (const descriptor of descriptors) {
@@ -154,7 +154,7 @@ export default class PluginManagerStore {
 		await this.loadPluginsUsingPluginFactoryRecursive(pluginFactoryConfigs)
 	}
 
-	static getLoadedPluginSpecs(): PluginSpec[] {
+	static getLoadedPluginSpecs(): readonly PluginSpec[] {
 		const result: PluginSpec[] = []
 
 		for (const entry of this.plugins.values()) {

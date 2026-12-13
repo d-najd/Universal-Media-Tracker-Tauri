@@ -1,7 +1,7 @@
 import { PluginSpec, Plugin } from "@d-najd/universal-media-tracker-sdk"
 
 /**
- * see {LocalPluginConfig} in the SDK
+ * see LocalPluginConfig
  */
 export type ResolvedPlugin = {
 	readonly plugin: Plugin

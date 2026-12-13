@@ -2,13 +2,13 @@ import {
 	DirEntry,
 	DirStorage,
 	DirStorageOptions,
-	LocalPluginConfig,
 	pluginBundleFilePath,
 	pluginLocalConfigFilePath,
 	pluginsDir,
 	pluginsManifestFilePath,
 } from "@d-najd/universal-media-tracker-sdk"
 import PluginManifest from "./types/PluginManifest"
+import LocalPluginConfig from "./types/LocalPluginConfig"
 
 export default class PluginRegistry {
 	constructor(private dirStorage: DirStorage) {}
@@ -110,7 +110,7 @@ export default class PluginRegistry {
 		return true
 	}
 
-	async listFolders(): Promise<DirEntry[]> {
+	async listFolders(): Promise<readonly DirEntry[]> {
 		return await this.dirStorage.list(
 			`${pluginsDir}/`,
 			this.storageOptions(),

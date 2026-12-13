@@ -2,11 +2,12 @@ import PluginResolver from "./PluginResolver"
 import PluginEntry from "./types/PluginEntry"
 import PluginManifest from "./types/PluginManifest"
 import LocalPluginSource from "@/app/plugins/BuiltinPluginSource"
-import { AppApi, LocalPluginConfig } from "@d-najd/universal-media-tracker-sdk"
+import { AppApi } from "@d-najd/universal-media-tracker-sdk"
 import basePlugins from "@/app/plugins/basePlugins"
 import { effectivePluginPriority } from "./types/PluginPriority"
 import { getPluginSpec } from "./pluginUtils"
 import PluginRepository from "./PluginRepository"
+import LocalPluginConfig from "./types/LocalPluginConfig"
 
 class PluginError extends Error {
 	constructor(message: string) {
@@ -261,14 +262,8 @@ export default class PluginManager {
 		this.plugins.push(pluginEntry!)
 	}
 
-	getActiveSpecs() {
+	getPluginEntries(): readonly PluginEntry[] {
 		return this.plugins
-			.filter((o) => o.status === "loaded")
-			.map((o) => o.spec)
-	}
-
-	getConfigs(): LocalPluginConfig[] {
-		return this.plugins.map((o) => o.config)
 	}
 
 	private async hydratePlugin(id: string) {
@@ -415,7 +410,7 @@ export default class PluginManager {
 			const config: LocalPluginConfig = {
 				...spec.config,
 				status: "enabled",
-				url: "lcoal",
+				url: "local",
 				handlerId: "none",
 				handlerPluginId: "none",
 				loadedFrom: "plugin-source",

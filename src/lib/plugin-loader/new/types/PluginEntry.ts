@@ -1,8 +1,5 @@
-import {
-	LocalPluginConfig,
-	Plugin,
-	PluginSpec,
-} from "@d-najd/universal-media-tracker-sdk"
+import { Plugin, PluginSpec } from "@d-najd/universal-media-tracker-sdk"
+import LocalPluginConfig from "./LocalPluginConfig"
 
 /**
  * In-memory state of a plugin known to the PluginManager.
