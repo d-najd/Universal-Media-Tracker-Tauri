@@ -2,7 +2,7 @@ import {
 	CatalogHandlerArgs,
 	CatalogHandlerResponse,
 	CreateHandlerDecorator,
-	curPluginPath,
+	pluginDirPath,
 	HandlerDecoratorArgs,
 	HandlerDecoratorResponse,
 	Meta,
@@ -160,7 +160,12 @@ plugin.definePluginFactoryHandler({
 const getCatalogStatePath = (
 	pluginConfig: PluginConfig,
 	catalog: StremioCatalogEntry,
-) => curPluginPath(pluginConfig) + "/" + catalog.id + "/" + "catalogState.json"
+) =>
+	pluginDirPath(pluginConfig.id) +
+	"/" +
+	catalog.id +
+	"/" +
+	"catalogState.json"
 
 const catalogStateStorageOptions: Partial<StorageOptions> = {
 	policy: "session",
