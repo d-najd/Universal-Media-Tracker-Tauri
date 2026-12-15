@@ -1,13 +1,7 @@
 import {
 	CatalogHandlerArgs,
 	CatalogHandlerResponse,
-	CreateHandlerDecorator,
 	pluginDirPath,
-	HandlerDecoratorArgs,
-	HandlerDecoratorResponse,
-	Meta,
-	MetaHandlerArgs,
-	MetaHandlerResponse,
 	MetaPreview,
 	Plugin,
 	PluginConfig,
@@ -106,17 +100,17 @@ const MAX_UNIQUE_FETCH_FAILED_TIMES = 3
 // Decorates the meta to include data from the catalog if omitted
 
 // TODO handle decorators in the app
-const e: CreateHandlerDecorator = {
-	async callback(
-		args: HandlerDecoratorArgs,
-	): Promise<HandlerDecoratorResponse> {
-		const se: HandlerDecoratorResponse = {
-			handler: args.handler,
-		}
-
-		return se
-	},
-}
+// const e: CreateHandlerDecorator = {
+// 	async callback(
+// 		args: HandlerDecoratorArgs,
+// 	): Promise<HandlerDecoratorResponse> {
+// 		const se: HandlerDecoratorResponse = {
+// 			handler: args.handler,
+// 		}
+//
+// 		return se
+// 	},
+// }
 
 // plugin.defineHandlerDecorator({
 //
@@ -180,8 +174,7 @@ async function syncCatalogState(
 ) {
 	const paths = plugin.app.storage.paths
 
-	let optionsCopy = args.options ?? []
-	optionsCopy = optionsCopy.filter(
+	const optionsCopy = [...(args.options ?? [])].filter(
 		(opt) => opt.name !== "skip" && opt.name !== "preferredPageSize",
 	)
 
@@ -357,56 +350,56 @@ async function removeDuplicateMeta(
 	)
 }
 
-function defineMetas(pluginCreated: Plugin, manifest: StremioManifest) {
-	if (!manifest.resources.some((o) => o === "meta")) return
-
-	for (const type of manifest.types) {
-		pluginCreated.defineMetaHandler({
-			resourceType: type,
-			async callback(
-				args: MetaHandlerArgs,
-			): Promise<MetaHandlerResponse> {
-				const urlExceptManifest = inputArgs.url.slice(
-					0,
-					-MANIFEST_STRING.length,
-				)
-
-				let newUrl =
-					urlExceptManifest + "/meta/" + type + "/" + args.metaId
-				if (args.options) {
-					newUrl +=
-						"/" +
-						args.options
-							.map((o) => o.name + "=" + o.input)
-							.join("&")
-				}
-				newUrl += ".json"
-
-				console.error("METAS " + newUrl)
-
-				const result = (await (
-					await fetch(`${newUrl}`)
-				).json()) as StremioMetaResponse
-
-				const meta: Meta = {
-					id: result.meta.id,
-					name: result.meta.name,
-					type: result.meta.type,
-					poster: result.meta.poster,
-					description: result.meta.description,
-					released: result.meta.released,
-					year: result.meta.year,
-					background: result.meta.background,
-					logo: result.meta.logo,
-				}
-
-				return {
-					data: [meta],
-				}
-			},
-		})
-	}
-}
+// function defineMetas(pluginCreated: Plugin, manifest: StremioManifest) {
+// 	if (!manifest.resources.some((o) => o === "meta")) return
+//
+// 	for (const type of manifest.types) {
+// 		pluginCreated.defineMetaHandler({
+// 			resourceType: type,
+// 			async callback(
+// 				args: MetaHandlerArgs,
+// 			): Promise<MetaHandlerResponse> {
+// 				const urlExceptManifest = inputArgs.url.slice(
+// 					0,
+// 					-MANIFEST_STRING.length,
+// 				)
+//
+// 				let newUrl =
+// 					urlExceptManifest + "/meta/" + type + "/" + args.metaId
+// 				if (args.options) {
+// 					newUrl +=
+// 						"/" +
+// 						args.options
+// 							.map((o) => o.name + "=" + o.input)
+// 							.join("&")
+// 				}
+// 				newUrl += ".json"
+//
+// 				console.error("METAS " + newUrl)
+//
+// 				const result = (await (
+// 					await fetch(`${newUrl}`)
+// 				).json()) as StremioMetaResponse
+//
+// 				const meta: Meta = {
+// 					id: result.meta.id,
+// 					name: result.meta.name,
+// 					type: result.meta.type,
+// 					poster: result.meta.poster,
+// 					description: result.meta.description,
+// 					released: result.meta.released,
+// 					year: result.meta.year,
+// 					background: result.meta.background,
+// 					logo: result.meta.logo,
+// 				}
+//
+// 				return {
+// 					data: [meta],
+// 				}
+// 			},
+// 		})
+// 	}
+// }
 
 function mapMeta(metas: StremioCatalogEntryResponse[]) {
 	const mappedData: MetaPreview[] = []
