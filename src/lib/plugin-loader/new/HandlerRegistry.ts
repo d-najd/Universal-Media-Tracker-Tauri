@@ -1,7 +1,52 @@
-import { PluginSpec, PublicHandler } from "@d-najd/universal-media-tracker-sdk"
+import {
+	DecoratorHandler,
+	DecoratorHandlerArgs,
+	DecoratorHandlerResponse,
+	PluginSpec,
+	PublicHandler,
+} from "@d-najd/universal-media-tracker-sdk"
 
 export default class HandlerRegistry {
 	constructor(private getSpecs: () => PluginSpec[]) {}
+
+	// TODO perhaps find which decorators weren't applied? add a way for that? but don't think it's feasable (passing decorators won't be possible)?
+	private decorate(
+		handler: PublicHandler,
+		decorators: readonly DecoratorHandler[],
+	): PublicHandler {
+		if (decorators.length === 0) {
+			return handler
+		}
+
+		let currentCallback = handler.callback
+		const appliedDecorators: DecoratorHandler[] = []
+
+		for (const decorator of decorators) {
+			appliedDecorators.push(decorator)
+
+			const previousCallback = currentCallback
+			currentCallback = async (
+				args: DecoratorHandlerArgs,
+			): Promise<DecoratorHandlerResponse> => {
+				const result = await decorator.callback({
+					handler: {
+						...args.handler,
+						callback: previousCallback,
+						pluginId: handler.pluginId,
+						appliedDecorators: [...appliedDecorators],
+					},
+				})
+
+				return result
+			}
+		}
+
+		return {
+			...handler,
+			callback: currentCallback,
+			appliedDecorators: [...appliedDecorators],
+		}
+	}
 
 	/**
 	 * Collects all handlers from the current specs, deduped by handler id.
@@ -15,14 +60,21 @@ export default class HandlerRegistry {
 		const specs = this.getSpecs()
 		const indexById = new Map<string, number>()
 		const deduped: PublicHandler[] = []
+		const decorators: DecoratorHandler[] = []
 
 		for (const spec of specs) {
 			for (const handler of spec.handlers) {
-				const publicHandler: PublicHandler = {
+				let publicHandler: PublicHandler = {
 					...handler,
 					pluginId: spec.config.id,
+					appliedDecorators: [],
 				}
-				// const entry = { handler, pluginId: spec.config.id }
+
+				publicHandler = this.decorate(publicHandler, decorators)
+				if (publicHandler.type === "decorator") {
+					decorators.push(publicHandler as DecoratorHandler)
+				}
+
 				const idx = indexById.get(handler.id)
 				if (idx !== undefined) {
 					// Last-loaded wins, but position is preserved at the first occurrence
