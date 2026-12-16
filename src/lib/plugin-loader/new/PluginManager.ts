@@ -111,6 +111,7 @@ export default class PluginManager {
 			const localPluginConfig: LocalPluginConfig = {
 				...resolvedPlugin.spec.config,
 				status: "disabled",
+				id: resolvedPlugin.spec.config.id,
 				url: url,
 				handlerId: resolvedPlugin.handlerId,
 				handlerPluginId: resolvedPlugin.handlerPluginId,
@@ -314,7 +315,7 @@ export default class PluginManager {
 				config: config,
 			}
 		} catch (e) {
-			console.warn(
+			console.error(
 				`Failed to load persisted plugin with id ${id} with error ${e}`,
 			)
 			pluginEntry = {
