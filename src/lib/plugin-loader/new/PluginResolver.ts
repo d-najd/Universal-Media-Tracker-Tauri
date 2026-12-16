@@ -72,6 +72,7 @@ export default class PluginResolver {
 					const resolved: ResolvedPlugin = {
 						plugin: plugin,
 						spec: spec,
+						code: response.code,
 						handlerId: handler.id,
 						handlerPluginId: handler.pluginId,
 						loadedFrom: "plugin-source",
