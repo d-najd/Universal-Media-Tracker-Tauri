@@ -36,7 +36,7 @@ export default class PluginResolver {
 		URL.revokeObjectURL(url)
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
 		const plugin = module! as any
-		plugin.app = await this.getAppApi()
+		plugin.default.app = await this.getAppApi()
 		return module.default
 	}
 

@@ -19,14 +19,12 @@ class PluginError extends Error {
 class PluginRegisterError extends PluginError {
 	constructor(url: string) {
 		super(`Failed to register plugin with url ${url}`)
-		this.message = "PluginRegisterError"
 	}
 }
 
 export default class PluginManager {
 	private plugins: PluginEntry[] = []
 	private manifest!: PluginManifest
-	// TODO put states and write at which state each method can be used, perhaps use state management like in android
 	private state:
 		| "idle"
 		| "initializingMetadata"
@@ -46,13 +44,13 @@ export default class PluginManager {
 
 		await this.loadBuiltinPluginSource()
 
-		for (const id in this.manifest.loadOrder) {
+		for (const id of this.manifest.loadOrder) {
 			this.hydratePlugin(id)
 		}
 
 		this.state = "initializingPlugins"
 
-		for (const id in this.manifest.loadOrder) {
+		for (const id of this.manifest.loadOrder) {
 			const hydratedPlugin = this.plugins.find((o) =>
 				this.isSamePlugin(o, { id: id }),
 			)
@@ -64,8 +62,15 @@ export default class PluginManager {
 		this.state = "ready"
 
 		if (!this.manifest.basePluginsInitialized) {
-			for (const url in this.defaultBasePlugins) {
-				this.register(url)
+			for (const url of this.defaultBasePlugins) {
+				const id = await this.register(url)
+				if (id) {
+					await this.load(id)
+				} else {
+					console.error(
+						`FAILED REGISTERING INTERNAL PLUGIN WITH URL ${url}, THIS IS PROBABLY UNRECOVERABLE`,
+					)
+				}
 			}
 		}
 	}
@@ -75,21 +80,22 @@ export default class PluginManager {
 	/*
 	 * Registers plugin with status: "disabled"
 	 * Also hydrates the plugin so it can be enabled straight away
+	 * @returns id of the plugin (even if it didn't register) but was successfull otherwise null
 	 *
 	 * @see load
 	 */
-	async register(url: string) {
+	async register(url: string): Promise<string | null> {
 		if (this.state !== "ready") {
 			console.error(
 				`All persisted plugins must load before registering new ones!`,
 			)
-			return
+			return null
 		}
 
-		const alreadyExists = this.plugins.some((o) =>
+		const existingPlugin = this.plugins.find((o) =>
 			this.isSamePlugin(o, { url: url }),
 		)
-		if (alreadyExists) return
+		if (existingPlugin) return existingPlugin.config?.id ?? null
 
 		try {
 			const resolvedPlugin = await this.resolver.resolve(url)
@@ -142,8 +148,12 @@ export default class PluginManager {
 			await this.repository.writeManifest(this.manifest)
 
 			this.plugins.push(pluginEntry)
+
+			return pluginEntry.config.id
 		} catch (e) {
 			console.error(e)
+
+			return null
 		}
 	}
 

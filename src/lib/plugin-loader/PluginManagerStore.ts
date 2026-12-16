@@ -154,7 +154,7 @@ export default class PluginManagerStore {
 		await this.loadPluginsUsingPluginFactoryRecursive(pluginFactoryConfigs)
 	}
 
-	static getLoadedPluginSpecs(): readonly PluginSpec[] {
+	static getLoadedPluginSpecs(): PluginSpec[] {
 		const result: PluginSpec[] = []
 
 		for (const entry of this.plugins.values()) {
@@ -409,7 +409,8 @@ export default class PluginManagerStore {
 			const plugin = response.plugin
 			// eslint-disable-next-line @typescript-eslint/no-explicit-any
 			const spec = (await (plugin! as any).getSpec()) as PluginSpec
-			plugin.app = await getAppApi()
+			// eslint-disable-next-line @typescript-eslint/no-explicit-any
+			;(plugin as any).default.app = await getAppApi()
 			const localConfig = await this.loadLocalPluginConfig(spec)
 
 			const descriptor: PluginDescriptor = {

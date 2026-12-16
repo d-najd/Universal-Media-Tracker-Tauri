@@ -1,5 +1,4 @@
 import {
-	LocalPluginConfig,
 	Plugin,
 	PluginConfig,
 	PluginSourceHandlerArgs,
