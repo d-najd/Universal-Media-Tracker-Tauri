@@ -3,6 +3,7 @@ import {
 	CatalogHandlerArgs,
 	CatalogHandlerResponse,
 	MetaPreview,
+	PublicHandler,
 	ResourceHandler,
 	ResourceHandlerArgs,
 } from "@d-najd/universal-media-tracker-sdk"
@@ -30,9 +31,13 @@ export default function LibraryGrid({ topbarSize, search }: LibraryGridProps) {
 		const epoch = epochRef.current
 
 		try {
-			const handler = plugin.app.plugin.getHandlersMatching(
+			const handler = plugin.app.plugin.getMatchingHandlers(
 				(o) => o.id === "kitsu-anime-list",
-			)[0] as ResourceHandler<CatalogHandlerArgs, CatalogHandlerResponse>
+			)[0] as ResourceHandler<
+				CatalogHandlerArgs,
+				CatalogHandlerResponse
+			> &
+				PublicHandler
 
 			const hasSearchOption = handler?.options?.some(
 				(o) => o.name === "search" && o.type === "string",

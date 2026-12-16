@@ -11,6 +11,7 @@ import {
 } from "@mui/material"
 import plugin from "../.."
 import { Settings } from "@mui/icons-material"
+import { SuccessPluginState } from "@d-najd/universal-media-tracker-sdk"
 
 const darkTheme = createTheme({
 	cssVariables: true,
@@ -23,12 +24,19 @@ const darkTheme = createTheme({
 })
 
 export default function PluginsManagePage() {
-	const localPluginSpecs = plugin.app.plugin.getLocalPluginConfigs()
+	// TODO add for error plugin states also
+	const successPluginStates = plugin.app.plugin
+		.getPluginStates()
+		.filter(
+			(o) =>
+				o.loadedStatus === "loaded" ||
+				o.loadedStatus === "stored-pending",
+		) as SuccessPluginState[]
 
 	return (
 		<ThemeProvider theme={darkTheme}>
 			<Stack sx={{ px: 2, py: 2 }} spacing={1.5}>
-				{localPluginSpecs.map((item) => (
+				{successPluginStates.map((item) => (
 					<Card key={item.id}>
 						<CardHeader
 							avatar={<Avatar src={item.logo} alt={item.name} />}

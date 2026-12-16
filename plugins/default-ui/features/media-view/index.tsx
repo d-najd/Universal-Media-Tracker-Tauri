@@ -1,6 +1,10 @@
 import { useState, useEffect } from "react"
 import plugin from "../.."
-import { ResourceHandler, Meta } from "@d-najd/universal-media-tracker-sdk"
+import {
+	ResourceHandler,
+	Meta,
+	PublicHandler,
+} from "@d-najd/universal-media-tracker-sdk"
 import { useParams } from "react-router"
 import { Box } from "@mui/material"
 
@@ -23,8 +27,8 @@ export default function MediaViewPage() {
 			} as Meta
 
 			const mediaRequestHandlers = plugin.app.plugin
-				.getHandlersMatching((o) => o.type === "meta-request")
-				.map((o) => o as ResourceHandler)
+				.getMatchingHandlers((o) => o.type === "meta-request")
+				.map((o) => o as ResourceHandler & PublicHandler)
 				.reverse()
 
 			let succeeded = false
