@@ -1,10 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import {
-	CatalogHandlerArgs,
-	CatalogHandlerResponse,
+	CatalogHandler,
 	MetaPreview,
-	PublicHandler,
-	ResourceHandler,
 	ResourceHandlerArgs,
 } from "@d-najd/universal-media-tracker-sdk"
 import plugin from "../../../index"
@@ -33,11 +30,7 @@ export default function LibraryGrid({ topbarSize, search }: LibraryGridProps) {
 		try {
 			const handler = plugin.app.plugin.getMatchingHandlers(
 				(o) => o.id === "kitsu-anime-list",
-			)[0] as ResourceHandler<
-				CatalogHandlerArgs,
-				CatalogHandlerResponse
-			> &
-				PublicHandler
+			)[0] as CatalogHandler
 
 			const hasSearchOption = handler?.options?.some(
 				(o) => o.name === "search" && o.type === "string",
@@ -53,9 +46,7 @@ export default function LibraryGrid({ topbarSize, search }: LibraryGridProps) {
 				],
 			}
 
-			const result = (await handler.callback(
-				args,
-			)) as CatalogHandlerResponse
+			const result = await handler.callback(args)
 
 			// A newer search started while we awaited → discard this page.
 			if (epoch !== epochRef.current) return
