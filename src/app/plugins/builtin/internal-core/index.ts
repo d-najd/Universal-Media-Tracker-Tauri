@@ -18,20 +18,17 @@ const plugin = new Plugin(options)
 
 plugin.defineDecoratorHandler({
 	id: `${plugin.config.id}-decorator-verifier`,
-	async callback(
-		args: DecoratorHandlerArgs,
-	): Promise<DecoratorHandlerResponse> {
-		if (args.handler.type !== "decorator") {
+	callback(args: DecoratorHandlerArgs): DecoratorHandlerResponse {
+		return { handler: args.handler }
+
+		if (args.handler.type !== "decorator" || !plugin.app.isDev) {
 			return {
 				handler: args.handler,
 			}
 		}
 
 		let decoratedCallback = args.handler.callback
-		if (plugin.app.isDev) {
-			decoratedCallback =
-				decoratorHandlerCallbackVerifier(decoratedCallback)
-		}
+		decoratedCallback = decoratorHandlerCallbackVerifier(decoratedCallback)
 
 		return {
 			handler: {
@@ -50,26 +47,29 @@ function decoratorHandlerCallbackVerifier(
 		args: DecoratorHandlerArgs,
 	) => MaybePromise<DecoratorHandlerResponse>,
 ): (args: DecoratorHandlerArgs) => MaybePromise<DecoratorHandlerResponse> {
-	return async (
+	return (
 		args: DecoratorHandlerArgs,
-	): Promise<DecoratorHandlerResponse> => {
-		let result: DecoratorHandlerResponse
-		if (!isThenable(callback)) {
-			result = callback(args) as DecoratorHandlerResponse
-		} else {
-			result = await callback(args)
+	): MaybePromise<DecoratorHandlerResponse> => {
+		const maybeResult = callback(args)
+
+		const validate = (
+			result: DecoratorHandlerResponse,
+		): DecoratorHandlerResponse => {
+			if (
+				result.handler.id !== args.handler.id ||
+				result.handler.type !== args.handler.type
+			) {
+				throw new Error(
+					`Handler decorator returned invalid result, undecorated with id ${args.handler.id} and type ${args.handler.type} decorated to id ${result.handler.id} and type ${result.handler.type}`,
+				)
+			}
+
+			return result
 		}
 
-		if (
-			result.handler.id !== args.handler.id ||
-			result.handler.type !== args.handler.type
-		) {
-			throw new Error(
-				`Handler decorator returned invalid result, undecorated with id ${args.handler.id} and type ${args.handler.type} decorated to id ${result.handler.id} and type ${result.handler.type}`,
-			)
-		}
-
-		return result
+		return isThenable(maybeResult)
+			? maybeResult.then(validate)
+			: validate(maybeResult)
 	}
 }
 

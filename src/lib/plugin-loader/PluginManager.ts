@@ -21,6 +21,7 @@ class PluginRegisterError extends PluginError {
 	}
 }
 
+// TODO sync and async callbacks were added for all handlers, handle that across the app for performance improvements
 export default class PluginManager {
 	private plugins: PluginEntry[] = []
 	private manifest!: PluginManifest

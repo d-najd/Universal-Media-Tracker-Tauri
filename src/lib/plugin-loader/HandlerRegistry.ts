@@ -2,6 +2,8 @@ import {
 	DecoratorHandler,
 	DecoratorHandlerArgs,
 	DecoratorHandlerResponse,
+	isThenable,
+	MaybePromise,
 	PluginSpec,
 	PublicHandler,
 } from "@d-najd/universal-media-tracker-sdk"
@@ -25,10 +27,10 @@ export default class HandlerRegistry {
 			appliedDecorators.push(decorator)
 
 			const previousCallback = currentCallback
-			currentCallback = async (
+			currentCallback = (
 				args: DecoratorHandlerArgs,
-			): Promise<DecoratorHandlerResponse> => {
-				const result = await decorator.callback({
+			): MaybePromise<unknown> => {
+				const maybeResponse = decorator.callback({
 					handler: {
 						...args.handler,
 						callback: previousCallback,
@@ -37,7 +39,16 @@ export default class HandlerRegistry {
 					},
 				})
 
-				return result
+				const invoke = (
+					response: DecoratorHandlerResponse,
+				): MaybePromise<unknown> => {
+					// Args here is correct since this is the internal function, after the decorator
+					return response.handler.callback(args)
+				}
+
+				return isThenable(maybeResponse)
+					? maybeResponse.then(invoke)
+					: invoke(maybeResponse)
 			}
 		}
 

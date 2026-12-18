@@ -1,11 +1,10 @@
 import {
 	AppApi,
 	Plugin,
+	PluginFactoryHandler,
 	PluginFactoryHandlerArgs,
-	PluginFactoryHandlerResponse,
+	PluginSourceHandler,
 	PluginSourceHandlerArgs,
-	PluginSourceHandlerResponse,
-	PublicHandler,
 } from "@d-najd/universal-media-tracker-sdk"
 import HandlerRegistry from "./HandlerRegistry"
 import { ResolvedPlugin } from "./types/ResolvedPlugin"
@@ -41,10 +40,8 @@ export default class PluginResolver {
 	}
 
 	private async trySources(url: string): Promise<ResolvedPlugin | null> {
-		const handlers: readonly PublicHandler<
-			PluginSourceHandlerArgs,
-			PluginSourceHandlerResponse
-		>[] = this.handlerRegistry.getByType("plugin-source")
+		const handlers: readonly PluginSourceHandler[] =
+			this.handlerRegistry.getByType("plugin-source")
 
 		const args: PluginSourceHandlerArgs = {
 			url: url,
@@ -92,10 +89,8 @@ export default class PluginResolver {
 	}
 
 	private async tryFactories(url: string): Promise<ResolvedPlugin | null> {
-		const handlers: readonly PublicHandler<
-			PluginFactoryHandlerArgs,
-			PluginFactoryHandlerResponse
-		>[] = this.handlerRegistry.getByType("plugin-factory")
+		const handlers: readonly PluginFactoryHandler[] =
+			this.handlerRegistry.getByType("plugin-factory")
 
 		const args: PluginFactoryHandlerArgs = {
 			url: url,
