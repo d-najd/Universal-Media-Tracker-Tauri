@@ -30,9 +30,8 @@ plugin.definePluginSourceHandler({
 		}
 
 		try {
-			const first = import.meta.glob("@/app/plugins/js/*.js")
 			// eslint-disable-next-line @typescript-eslint/no-explicit-any
-			const module = (await first[url]()) as any
+			const module = (await import(/* @vite-ignore */ url)) as any
 			const plugin: Plugin = module.default
 
 			if (!plugin) {

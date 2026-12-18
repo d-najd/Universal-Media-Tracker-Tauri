@@ -53,8 +53,6 @@ export default class HandlerRegistry {
 	 *
 	 * Winner: last occurrence wins - later-loaded plugins override earlier ones.
 	 * Order: result follows load order of the winning handlers.
-	 *
-	 * TODO add decorating (decorator handlers) here, at runtime before returning a handler
 	 */
 	private getDeduped(): readonly PublicHandler[] {
 		const specs = this.getSpecs()
