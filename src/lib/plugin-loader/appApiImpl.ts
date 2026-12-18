@@ -5,6 +5,7 @@ import { getHandlerRegistry, getPluginManager } from "./pluginBootstrap"
 import { getStorage } from "@/lib/storage"
 import { PluginState } from "@d-najd/universal-media-tracker-sdk"
 import PluginEntry from "./types/PluginEntry"
+import { isDev } from "../utils"
 
 let appApiPromise: Promise<AppApi> | null = null
 let cachedStorage: StorageApi | null = null
@@ -32,6 +33,7 @@ export default function getAppApi(): Promise<AppApi> {
 					): Promise<R> => handlerRegistry.invoke(id, args),
 				},
 				storage: cachedStorage,
+				isDev: isDev,
 			}
 		})()
 	}
