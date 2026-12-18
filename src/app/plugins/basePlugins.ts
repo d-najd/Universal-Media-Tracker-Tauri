@@ -1,4 +1,4 @@
-// const basePlugins = Object.keys(import.meta.glob("@/app/plugins/js/*.js"))
+import BuiltinPluginSource from "@/app/plugins/built-in/BuiltinPluginSource"
 
 const base = "/src/app/plugins/js/"
 const basePlugins = [
@@ -10,3 +10,6 @@ const basePlugins = [
 basePlugins.push("https://anime-kitsu.strem.fun/manifest.json") // For testing
 
 export default basePlugins
+
+// For debugging and for plugins that can't be normally loaded, these won't be persisted
+export const builtInPlugins = [BuiltinPluginSource]

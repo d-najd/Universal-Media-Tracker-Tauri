@@ -2,8 +2,8 @@ import PluginResolver from "./PluginResolver"
 import PluginEntry from "./types/PluginEntry"
 import PluginManifest from "./types/PluginManifest"
 import BuiltinPluginSource from "@/app/plugins/BuiltinPluginSource"
-import { AppApi } from "@d-najd/universal-media-tracker-sdk"
-import basePlugins from "@/app/plugins/basePlugins"
+import { AppApi, Plugin } from "@d-najd/universal-media-tracker-sdk"
+import basePlugins, { builtInPlugins } from "@/app/plugins/basePlugins"
 import { effectivePluginPriority } from "./types/PluginPriority"
 import { getPluginSpec } from "./pluginUtils"
 import PluginRepository from "./PluginRepository"
@@ -42,7 +42,9 @@ export default class PluginManager {
 		this.state = "initializingMetadata"
 		this.manifest = await this.repository.readManifest()
 
-		await this.loadBuiltinPluginSource()
+		for (const builtinPlugin of builtInPlugins) {
+			await this.loadBuiltinPlugin(builtinPlugin)
+		}
 
 		for (const id of this.manifest.loadOrder) {
 			this.hydratePlugin(id)
@@ -411,10 +413,39 @@ export default class PluginManager {
 		}
 	}
 
-	// NOTE there is no validation for LocalPluginSource
 	private async loadBuiltinPluginSource() {
 		try {
 			const plugin = BuiltinPluginSource
+			plugin.app = await this.getAppApi()
+
+			const spec = await getPluginSpec(plugin)
+			const config: LocalPluginConfig = {
+				...spec.config,
+				status: "enabled",
+				url: "local",
+				handlerId: "none",
+				handlerPluginId: "none",
+				loadedFrom: "plugin-source",
+				priority: Number.NEGATIVE_INFINITY,
+			}
+
+			const pluginEntry: PluginEntry = {
+				status: "loaded",
+				plugin: plugin,
+				spec: spec,
+				config: config,
+			}
+
+			this.plugins.push(pluginEntry)
+		} catch (e) {
+			console.error(e)
+			throw e
+		}
+	}
+
+	// NOTE there is no validation and persisting for builtin plugins
+	private async loadBuiltinPlugin(plugin: Plugin) {
+		try {
 			plugin.app = await this.getAppApi()
 
 			const spec = await getPluginSpec(plugin)
