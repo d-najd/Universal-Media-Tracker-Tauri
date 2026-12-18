@@ -1,7 +1,6 @@
 import PluginResolver from "./PluginResolver"
 import PluginEntry from "./types/PluginEntry"
 import PluginManifest from "./types/PluginManifest"
-import BuiltinPluginSource from "@/app/plugins/BuiltinPluginSource"
 import { AppApi, Plugin } from "@d-najd/universal-media-tracker-sdk"
 import basePlugins, { builtInPlugins } from "@/app/plugins/basePlugins"
 import { effectivePluginPriority } from "./types/PluginPriority"
@@ -410,36 +409,6 @@ export default class PluginManager {
 			return null
 		} else {
 			throw new PluginError("unknown entry status " + entry)
-		}
-	}
-
-	private async loadBuiltinPluginSource() {
-		try {
-			const plugin = BuiltinPluginSource
-			plugin.app = await this.getAppApi()
-
-			const spec = await getPluginSpec(plugin)
-			const config: LocalPluginConfig = {
-				...spec.config,
-				status: "enabled",
-				url: "local",
-				handlerId: "none",
-				handlerPluginId: "none",
-				loadedFrom: "plugin-source",
-				priority: Number.NEGATIVE_INFINITY,
-			}
-
-			const pluginEntry: PluginEntry = {
-				status: "loaded",
-				plugin: plugin,
-				spec: spec,
-				config: config,
-			}
-
-			this.plugins.push(pluginEntry)
-		} catch (e) {
-			console.error(e)
-			throw e
 		}
 	}
 
