@@ -37,6 +37,10 @@
 
 # SDK
 
+## Why not merge all the handler types into one type for better intellisense and use type for determining which is which?
+
+- extensions of the handler won't work, for example meta and catalog belong to the same sub-type, I.E custom resource and there is no way of that I am aware of that will allow custom sub-types
+
 ## Why is type Meta and MetaPreview type not reliable Mime-Type is preferred
 
 - The user of a plugin may incorrectly tag the media so if Mime-Type and the type match then you can use that to get more data in ui
