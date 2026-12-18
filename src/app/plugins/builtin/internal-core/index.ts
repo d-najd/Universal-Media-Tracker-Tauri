@@ -19,8 +19,6 @@ const plugin = new Plugin(options)
 plugin.defineDecoratorHandler({
 	id: `${plugin.config.id}-decorator-verifier`,
 	callback(args: DecoratorHandlerArgs): DecoratorHandlerResponse {
-		return { handler: args.handler }
-
 		if (args.handler.type !== "decorator" || !plugin.app.isDev) {
 			return {
 				handler: args.handler,
