@@ -18,6 +18,7 @@ const options: PluginConfig = {
 	version: "0.0.1",
 }
 
+// TODO fix bug where this plugin is very slow firefox for some reason
 export const plugin = new Plugin(options)
 
 plugin.defineScreenHandler({
