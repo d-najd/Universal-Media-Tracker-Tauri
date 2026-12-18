@@ -28,7 +28,7 @@ export default class HandlerRegistry {
 
 			const previousCallback = currentCallback
 			currentCallback = (
-				args: DecoratorHandlerArgs, // May also be the args for the internal function
+				args: DecoratorHandlerArgs, // May also be the args for the decorated function
 			): MaybePromise<unknown> => {
 				const maybeResponse = decorator.callback({
 					handler: {
