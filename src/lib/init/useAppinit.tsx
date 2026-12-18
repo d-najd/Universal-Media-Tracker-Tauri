@@ -1,8 +1,8 @@
 import initAppGlobals from "./initGlobals"
 
 import { useEffect, useState } from "react"
-import { bootstrapPlugins } from "../plugin-loader/new/pluginBootstrap"
-import { useRouteStore } from "../plugin-loader/new/useRouteStore"
+import { bootstrapPlugins } from "../plugin-loader/pluginBootstrap"
+import { useRouteStore } from "../plugin-loader/useRouteStore"
 
 let coreInitialized = false
 let coreInitPromise: Promise<void> | null = null

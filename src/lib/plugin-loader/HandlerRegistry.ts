@@ -1,94 +1,133 @@
-import { Handler } from "@d-najd/universal-media-tracker-sdk"
-import PluginManagerStore from "./PluginManagerStore"
+import {
+	DecoratorHandler,
+	DecoratorHandlerArgs,
+	DecoratorHandlerResponse,
+	PluginSpec,
+	PublicHandler,
+} from "@d-najd/universal-media-tracker-sdk"
 
-/**
- * Page size will be 20
- */
 export default class HandlerRegistry {
-	static getHandlersMatching(
-		condition: (entry: Handler) => boolean,
-	): Handler[] {
-		// Key is the id of the handler, this is to prevent duplicates
-		const result: Map<string, Handler> = new Map<string, Handler>()
+	constructor(private getSpecs: () => PluginSpec[]) {}
 
-		for (const entry of PluginManagerStore.getLoadedPluginSpecs()) {
-			const handlers = entry.handlers
-			for (const handler of handlers) {
-				result.set(handler[0], handler[1])
-			}
+	// TODO perhaps find which decorators weren't applied? add a way for that? but don't think it's feasable (passing decorators won't be possible)?
+	private decorate(
+		handler: PublicHandler,
+		decorators: readonly DecoratorHandler[],
+	): PublicHandler {
+		if (decorators.length === 0) {
+			return handler
 		}
 
-		// Filtering is done last to ensure consistent behavior
-		return [...result.values()].filter((o) => condition(o))
-	}
+		let currentCallback = handler.callback
+		const appliedDecorators: DecoratorHandler[] = []
 
-	/**
-	 * key is id of the plugin
-	 * @param condition key is pluginId, value is handler
-	 */
-	static getHandlersMatchingWithPluginId(
-		condition: (entry: [string, Handler]) => boolean,
-	): Map<string, Handler[]> {
-		// Key is the id of the handler, this is to prevent duplicates
-		const filteringMap: Map<
-			string,
-			{ handler: Handler; pluginId: string }
-		> = new Map<string, { handler: Handler; pluginId: string }>()
+		for (const decorator of decorators) {
+			appliedDecorators.push(decorator)
 
-		for (const entry of PluginManagerStore.getLoadedPluginSpecs()) {
-			const handlers = entry.handlers
-			for (const handler of handlers) {
-				filteringMap.set(handler[0], {
-					handler: handler[1],
-					pluginId: entry.config.id,
+			const previousCallback = currentCallback
+			currentCallback = async (
+				args: DecoratorHandlerArgs,
+			): Promise<DecoratorHandlerResponse> => {
+				const result = await decorator.callback({
+					handler: {
+						...args.handler,
+						callback: previousCallback,
+						pluginId: handler.pluginId,
+						appliedDecorators: [...appliedDecorators],
+					},
 				})
+
+				return result
 			}
 		}
 
-		const result: Map<string, Handler[]> = new Map<string, Handler[]>()
-		const filtered = [...filteringMap.values()].filter((o) =>
-			condition([o.pluginId, o.handler]),
-		)
-
-		for (const entry of filtered) {
-			if (result.has(entry.pluginId)) {
-				result.get(entry.pluginId)!.push(entry.handler)
-			}
-			result.set(entry.pluginId, [entry.handler])
+		return {
+			...handler,
+			callback: currentCallback,
+			appliedDecorators: [...appliedDecorators],
 		}
-
-		return result
-	}
-
-	static async invokeCallbackOnHandler<T, R>(id: string, args: T) {
-		const handler = this.getHandlersMatching(
-			(handler) => handler.id === id,
-		)[0]
-		if (!handler) {
-			throw Error("Handler with requested id doesn't exist")
-		}
-
-		const callback = handler.callback as (args: T) => Promise<R>
-		return await callback(args)
 	}
 
 	/**
-	 * All the other methods work with overriding handlerId if another plugin
-	 * of higher priority registers handler with the same id, except this one,
-	 * This method should be avoided if possible
+	 * Collects all handlers from the current specs, deduped by handler id.
+	 *
+	 * Winner: last occurrence wins - later-loaded plugins override earlier ones.
+	 * Order: result follows load order of the winning handlers.
+	 *
+	 * TODO add decorating (decorator handlers) here, at runtime before returning a handler
 	 */
-	// static async getHandlerNoOverrides(handlerId: string, pluginId: string): Promise<Handler> {
-	// 	for (const entry of PluginManagerStore.getLoadedPluginSpecs()) {
-	// 		if (entry.config.id !== pluginId) continue
-	//
-	// 		const handler = entry.handlers.get(handlerId)
-	//
-	// 		if (handler !== undefined) {
-	// 			return handler
-	// 		}
-	// 	}
-	// 	throw Error(
-	// 		`Handler with id ${handlerId} and pluginId ${pluginId} doesn't exist!`
-	// 	)
-	// }
+	private getDeduped(): readonly PublicHandler[] {
+		const specs = this.getSpecs()
+		const indexById = new Map<string, number>()
+		const deduped: PublicHandler[] = []
+		const decorators: DecoratorHandler[] = []
+
+		for (const spec of specs) {
+			for (const handler of spec.handlers) {
+				let publicHandler: PublicHandler = {
+					...handler,
+					pluginId: spec.config.id,
+					appliedDecorators: [],
+				}
+
+				publicHandler = this.decorate(publicHandler, decorators)
+				if (publicHandler.type === "decorator") {
+					decorators.push(publicHandler as DecoratorHandler)
+				}
+
+				const idx = indexById.get(handler.id)
+				if (idx !== undefined) {
+					// Last-loaded wins, but position is preserved at the first occurrence
+					deduped[idx] = publicHandler
+				} else {
+					indexById.set(handler.id, deduped.length)
+					deduped.push(publicHandler)
+				}
+			}
+		}
+		return deduped
+	}
+
+	/**
+	 * Single handler by id, or undefined.
+	 * Later-loaded plugins override earlier ones. Never throws.
+	 */
+	getById(id: string): PublicHandler | undefined {
+		const deduped = this.getDeduped()
+		return deduped.find((handler) => handler.id === id)
+	}
+
+	/**
+	 * All handlers of the given type, or empty array.
+	 * Later-loaded plugins override earlier ones. Never throws.
+	 */
+	getByType(type: PublicHandler | string): readonly PublicHandler[] {
+		const deduped = this.getDeduped()
+		return deduped.filter((handler) => handler.type === type)
+	}
+
+	/**
+	 * All handlers matching the predicate, or empty array.
+	 * Later-loaded plugins override earlier ones. Never throws.
+	 */
+	getMatching(
+		condition: (handler: PublicHandler) => boolean,
+	): readonly PublicHandler[] {
+		const deduped = this.getDeduped()
+		return deduped.filter(condition)
+	}
+
+	/**
+	 * Invoke a handler by id. Resolves via getById().
+	 * Throws if no handler with that id exists.
+	 */
+	async invoke<T, R>(id: string, args: T): Promise<R> {
+		const handler = this.getById(id)
+
+		if (!handler) {
+			throw Error(`Handler with requested id: ${id} doesn't exist`)
+		}
+
+		return await handler.callback(args)
+	}
 }

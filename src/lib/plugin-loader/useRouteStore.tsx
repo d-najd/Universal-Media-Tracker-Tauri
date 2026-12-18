@@ -1,5 +1,5 @@
 import ReactInitializing from "@/lib/init/reactInit"
-import HandlerRegistry from "@/lib/plugin-loader/HandlerRegistry"
+import { getHandlerRegistry } from "@/lib/plugin-loader/pluginBootstrap"
 import { CreateScreenHandler } from "@d-najd/universal-media-tracker-sdk"
 import React, { useState } from "react"
 import { RouteObject } from "react-router"
@@ -10,42 +10,47 @@ interface RouteStore {
 	generateRoutes: () => Promise<RouteObject[]>
 }
 
-/**
- * Generates routes that the app uses from plugins
- * @see [useAppInit]
- */
+const routeComponentCache = new Map<string, React.FC>()
+
+function getOrCreateRouteWrapper(handler: CreateScreenHandler) {
+	let Wrapper = routeComponentCache.get(handler.id!)
+	if (!Wrapper) {
+		Wrapper = function RouteWrapper() {
+			const [reactLoaded, setReactLoaded] = useState(false)
+
+			const content = handler
+				.callback({
+					path: window.location.pathname,
+					pattern: handler.pattern,
+				})
+				.content()
+
+			return reactLoaded ? (
+				<>{content}</>
+			) : (
+				<ReactInitializing
+					initializedCallback={() => setReactLoaded(true)}
+				/>
+			)
+		}
+		routeComponentCache.set(handler.id!, Wrapper)
+	}
+	return Wrapper
+}
+
 export const useRouteStore = create<RouteStore>((set) => ({
 	routes: [],
 	generateRoutes: async () => {
-		const handlers = HandlerRegistry.getHandlersMatching(
-			(o) => o.type === "ui-screen",
+		const registry = getHandlerRegistry()
+		const handlers = registry.getByType(
+			"ui-screen",
 		) as unknown as CreateScreenHandler[]
 
-		const routes = handlers.map((handler) => {
-			const RouteWrapper = () => {
-				const [reactLoaded, setReactLoaded] = useState(false)
-
-				const Component = () =>
-					handler
-						.callback({
-							path: window.location.pathname,
-							pattern: handler.pattern,
-						})
-						.content()
-
-				// React needs to be loaded here since it depends on the router component and if we regenerate the routes then the context will change.
-				return reactLoaded ? (
-					<Component />
-				) : (
-					<ReactInitializing
-						initializedCallback={() => setReactLoaded(true)}
-					/>
-				)
-			}
-
+		const routes: RouteObject[] = handlers.map((handler) => {
+			const Component = getOrCreateRouteWrapper(handler)
 			return {
 				path: handler.pattern,
-				element: <RouteWrapper />,
+				element: <Component />,
 			}
 		})
 

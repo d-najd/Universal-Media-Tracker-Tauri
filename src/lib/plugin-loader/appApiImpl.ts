@@ -1,31 +1,69 @@
-import { LocalPluginConfig, Handler } from "@d-najd/universal-media-tracker-sdk"
-import AppApi from "node_modules/@d-najd/universal-media-tracker-sdk/dist/AppApi"
-import HandlerRegistry from "./HandlerRegistry"
-import PluginManagerStore from "./PluginManagerStore"
+import AppApi, {
+	StorageApi,
+} from "node_modules/@d-najd/universal-media-tracker-sdk/dist/AppApi"
+import { getHandlerRegistry, getPluginManager } from "./pluginBootstrap"
 import { getStorage } from "@/lib/storage"
+import { PluginState } from "@d-najd/universal-media-tracker-sdk"
+import PluginEntry from "./types/PluginEntry"
 
-let appApi: AppApi | null = null
-export default async function getAppApi(): Promise<AppApi> {
-	if (!appApi) {
-		appApi = {
-			plugin: {
-				getLocalPluginConfigs: (): LocalPluginConfig[] =>
-					PluginManagerStore.getLocalPluginConfigs(),
-				getHandlersMatching: (
-					condition: (entry: Handler) => boolean,
-				): Handler[] => HandlerRegistry.getHandlersMatching(condition),
-				getHandlersMatchingWithPluginId: (
-					condition: (entry: [string, Handler]) => boolean,
-				): Map<string, Handler[]> =>
-					HandlerRegistry.getHandlersMatchingWithPluginId(condition),
-				invokeCallbackOnHandler: <T, R>(
-					id: string,
-					args: T,
-				): Promise<R> =>
-					HandlerRegistry.invokeCallbackOnHandler(id, args),
-			},
-			storage: await getStorage(),
+let appApiPromise: Promise<AppApi> | null = null
+let cachedStorage: StorageApi | null = null
+
+export default function getAppApi(): Promise<AppApi> {
+	if (!appApiPromise) {
+		appApiPromise = (async () => {
+			const manager = getPluginManager()
+			const handlerRegistry = getHandlerRegistry()
+
+			if (!cachedStorage) {
+				cachedStorage = await getStorage()
+			}
+
+			return {
+				plugin: {
+					getPluginStates: (): PluginState[] => {
+						return manager.getPluginEntries().map(toPluginState)
+					},
+					getMatchingHandlers: (condition) =>
+						handlerRegistry.getMatching(condition),
+					invokeCallbackOnHandler: <T, R>(
+						id: string,
+						args: T,
+					): Promise<R> => handlerRegistry.invoke(id, args),
+				},
+				storage: cachedStorage,
+			}
+		})()
+	}
+	return appApiPromise
+}
+
+function toPluginState(entry: PluginEntry): PluginState {
+	switch (entry.status) {
+		case "loaded":
+		case "stored-pending": {
+			const config = entry.config
+			return {
+				loadedStatus: entry.status,
+				status: config.status,
+				url: config.url,
+				id: config.id,
+				name: config.name,
+				version: config.version,
+				logo: config.logo,
+				priority: config.priority,
+				handlerId: config.handlerId,
+				handlerPluginId: config.handlerPluginId,
+				loadedFrom: config.loadedFrom,
+			}
+		}
+		case "error": {
+			return {
+				loadedStatus: "error",
+				url: entry.url,
+				id: entry.id,
+				error: entry.error,
+			}
 		}
 	}
-	return appApi!
 }

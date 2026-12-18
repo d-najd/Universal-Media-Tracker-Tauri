@@ -3,7 +3,7 @@ import "./global.css"
 import { useMemo } from "react"
 import { createBrowserRouter, RouteObject, RouterProvider } from "react-router"
 import { useAppCoreInit } from "@/lib/init/useAppinit"
-import { useRouteStore } from "@/lib/plugin-loader/new/useRouteStore"
+import { useRouteStore } from "@/lib/plugin-loader/useRouteStore"
 
 const createAppRouter = (dynamicRoutes: RouteObject[] = []) =>
 	useMemo(() => createBrowserRouter([...dynamicRoutes]), [dynamicRoutes])
