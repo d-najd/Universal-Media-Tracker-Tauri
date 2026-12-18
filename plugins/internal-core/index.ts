@@ -1,6 +1,8 @@
 import {
 	DecoratorHandlerArgs,
 	DecoratorHandlerResponse,
+	isThenable,
+	MaybePromise,
 	Plugin,
 	PluginConfig,
 } from "@d-najd/universal-media-tracker-sdk"
@@ -15,6 +17,7 @@ const options: PluginConfig = {
 const plugin = new Plugin(options)
 
 plugin.defineDecoratorHandler({
+	id: `${plugin.config.id}-decorator-verifier`,
 	async callback(
 		args: DecoratorHandlerArgs,
 	): Promise<DecoratorHandlerResponse> {
@@ -39,13 +42,23 @@ plugin.defineDecoratorHandler({
 	},
 })
 
+// TODO add Decorates the meta to include data from the catalog if omitted
+
+// TODO verify that this is working correctly
 function decoratorHandlerCallbackVerifier(
-	callback: (args: DecoratorHandlerArgs) => Promise<DecoratorHandlerResponse>,
-): (args: DecoratorHandlerArgs) => Promise<DecoratorHandlerResponse> {
+	callback: (
+		args: DecoratorHandlerArgs,
+	) => MaybePromise<DecoratorHandlerResponse>,
+): (args: DecoratorHandlerArgs) => MaybePromise<DecoratorHandlerResponse> {
 	return async (
 		args: DecoratorHandlerArgs,
 	): Promise<DecoratorHandlerResponse> => {
-		const result = await callback(args)
+		let result: DecoratorHandlerResponse
+		if (!isThenable(callback)) {
+			result = callback(args) as DecoratorHandlerResponse
+		} else {
+			result = await callback(args)
+		}
 
 		if (
 			result.handler.id !== args.handler.id ||
