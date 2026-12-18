@@ -1,5 +1,4 @@
 import {
-	DefaultDirStorageOptions,
 	DirEntry,
 	DirStorage,
 	DirStorageOptions,
@@ -8,6 +7,7 @@ import {
 } from "@d-najd/universal-media-tracker-sdk"
 import { IDBPDatabase, IDBPTransaction, openDB } from "idb"
 import { ensureTrailingSlash } from "../utils"
+import { DefaultDirStorageOptions } from "./utils"
 
 // TODO make completely transactional somehow...
 // TODO add tests to check whether there are race conditions for removing/writing something

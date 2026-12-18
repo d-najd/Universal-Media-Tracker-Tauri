@@ -4,3 +4,7 @@
 4. check occurances where weird casts from getMatchingHandlers exist, since no XHandler existed before you had to do long casts
 5. bump version in sdk (was in the app)
 6. merge
+
+- Move unnecessary stuff from the SDK to the main app (storage)
+- Dev mode handling
+- Add decorators for common stuff
