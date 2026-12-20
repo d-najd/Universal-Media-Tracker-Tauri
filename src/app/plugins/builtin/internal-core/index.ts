@@ -38,6 +38,11 @@ plugin.defineDecoratorHandler({
 	},
 })
 
+// plugin.defineDecoratorHandler({
+// 	id: `${plugin.config.id}-meta-enricher`,,
+//
+// })
+
 // TODO add Decorates the meta to include data from the catalog if omitted
 
 // TODO verify that this is working correctly
