@@ -2,6 +2,7 @@ import {
 	DecoratorHandler,
 	DecoratorHandlerArgs,
 	DecoratorHandlerResponse,
+	HandlerType,
 	isThenable,
 	MaybePromise,
 	PluginSpec,
@@ -80,7 +81,7 @@ export default class HandlerRegistry {
 				}
 
 				publicHandler = this.decorate(publicHandler, decorators)
-				if (publicHandler.type === "decorator") {
+				if (publicHandler.type === HandlerType.Decorator) {
 					decorators.push(publicHandler as DecoratorHandler)
 				}
 

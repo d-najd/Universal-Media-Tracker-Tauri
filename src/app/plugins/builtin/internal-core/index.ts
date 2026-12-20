@@ -1,6 +1,7 @@
 import {
 	DecoratorHandlerArgs,
 	DecoratorHandlerResponse,
+	HandlerType,
 	isThenable,
 	MaybePromise,
 	Plugin,
@@ -19,7 +20,7 @@ const plugin = new Plugin(options)
 plugin.defineDecoratorHandler({
 	id: `${plugin.config.id}-decorator-verifier`,
 	callback(args: DecoratorHandlerArgs): DecoratorHandlerResponse {
-		if (args.handler.type !== "decorator" || !plugin.app.isDev) {
+		if (args.handler.type !== HandlerType.Decorator || !plugin.app.isDev) {
 			return {
 				handler: args.handler,
 			}
