@@ -1,6 +1,5 @@
 import {
 	DecoratorHandler,
-	DecoratorHandlerArgs,
 	DecoratorHandlerResponse,
 	HandlerType,
 	isThenable,
@@ -29,11 +28,11 @@ export default class HandlerRegistry {
 
 			const previousCallback = currentCallback
 			currentCallback = (
-				args: DecoratorHandlerArgs, // May also be the args for the decorated function
+				args: unknown, // Args for the decorated function
 			): MaybePromise<unknown> => {
 				const maybeResponse = decorator.callback({
 					handler: {
-						...args.handler,
+						...handler,
 						callback: previousCallback,
 						pluginId: handler.pluginId,
 						appliedDecorators: [...appliedDecorators],
