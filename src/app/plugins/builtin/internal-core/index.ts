@@ -1,13 +1,18 @@
 import {
+	CatalogHandlerArgs,
+	CatalogHandlerResponse,
 	DecoratorHandlerArgs,
 	DecoratorHandlerResponse,
 	HandlerType,
 	isThenable,
 	MaybePromise,
+	Meta,
 	MetaHandlerArgs,
 	MetaHandlerResponse,
+	MetaPreview,
 	Plugin,
 	PluginConfig,
+	StorageOptions,
 } from "@d-najd/universal-media-tracker-sdk"
 
 const options: PluginConfig = {
@@ -41,17 +46,78 @@ plugin.defineDecoratorHandler({
 })
 
 plugin.defineDecoratorHandler({
-	id: `${plugin.config.id}-meta-enricher`,
+	id: `${plugin.config.id}-catalog-middleware`,
+	callback(args: DecoratorHandlerArgs): DecoratorHandlerResponse {
+		if (args.handler.type !== HandlerType.Catalog) {
+			return {
+				handler: args.handler,
+			}
+		}
+
+		let decoratedCallback = args.handler.callback
+		decoratedCallback = catalogMiddleware(decoratedCallback)
+
+		return {
+			handler: {
+				...args.handler,
+				callback: decoratedCallback,
+			},
+		}
+	},
+})
+
+plugin.defineDecoratorHandler({
+	id: `${plugin.config.id}-meta-middleware`,
 	callback(args: DecoratorHandlerArgs): DecoratorHandlerResponse {
 		if (args.handler.type !== HandlerType.Meta) {
 			return {
 				handler: args.handler,
 			}
 		}
+
+		let decoratedCallback = args.handler.callback
+		decoratedCallback = metaMiddleware(decoratedCallback)
+
+		return {
+			handler: {
+				...args.handler,
+				callback: decoratedCallback,
+			},
+		}
 	},
 })
 
-// TODO implement catalog middleware if needed
+function catalogMiddleware(
+	callback: (
+		args: CatalogHandlerArgs,
+	) => MaybePromise<CatalogHandlerResponse>,
+): (args: CatalogHandlerArgs) => MaybePromise<CatalogHandlerResponse> {
+	return (args: CatalogHandlerArgs): MaybePromise<CatalogHandlerResponse> => {
+		const maybeResult = callback(args)
+
+		const processResult = async (
+			result: CatalogHandlerResponse,
+		): Promise<CatalogHandlerResponse> => {
+			const processedEntries = []
+			for (const entry of result.data) {
+				const presistedMeta = (await persistMediaItem(
+					entry,
+				)) as MetaPreview
+				processedEntries.push(presistedMeta)
+			}
+
+			return {
+				...result,
+				data: processedEntries,
+			}
+		}
+
+		return isThenable(maybeResult)
+			? maybeResult.then(processResult)
+			: processResult(maybeResult)
+	}
+}
+
 function metaMiddleware(
 	callback: (args: MetaHandlerArgs) => MaybePromise<MetaHandlerResponse>,
 ): (args: MetaHandlerArgs) => MaybePromise<MetaHandlerResponse> {
@@ -61,37 +127,12 @@ function metaMiddleware(
 		const processResult = async (
 			result: MetaHandlerResponse,
 		): Promise<MetaHandlerResponse> => {
-			try {
-				const mediaStorage = plugin.app.storage.media
+			const presistedMeta = (await persistMediaItem(result.data)) as Meta
 
-				for (const id of result.data.ids) {
-					if (await mediaStorage.exists(id)) {
-						await mediaStorage.addAliases(id, result.data.ids)
-						const oldSavedData = JSON.parse(
-							(await mediaStorage.readById(id)) as string,
-						)
-						// TODO make sure that this properly updates the old data with new, that the ids are properly spread out and user defined data as well.
-						//
-
-						const newData = {
-							...oldSavedData,
-							...result,
-						}
-
-						await mediaStorage.write(ids, data)
-
-						return {
-							...oldSavedData,
-							...result,
-						}
-					}
-				}
-			} catch (e) {
-				console.error(
-					`failed to enrich ${result.data.ids} with error ${e}`,
-				)
+			return {
+				...result,
+				data: presistedMeta,
 			}
-			return result
 		}
 
 		return isThenable(maybeResult)
@@ -100,43 +141,52 @@ function metaMiddleware(
 	}
 }
 
-// function metaEnricher(
-// 	callback: (args: any) => MaybePromise<any>,
-// ): (args: DecoratorHandlerArgs) => MaybePromise<DecoratorHandlerResponse> {
-// 	return async (args: DecoratorHandlerArgs): Promise<any> => {
-// 		//        try {
-// 		// const result = (await callback(args)) as any as MetaHandlerResponse
-// 		// const storageMedia = plugin.app.storage.media
-// 		//        } catch (e) {
-// 		//
-// 		//        }
-//
-//
-// 		//
-// 		// const validate = (
-// 		// 	result: DecoratorHandlerResponse,
-// 		// ): DecoratorH= ()andlerResponse => {
-// 		// 	if (
-// 		// 		result.handler.id !== args.handler.id ||
-// 		// 		result.handler.type !== args.handler.type
-// 		// 	) {
-// 		// 		throw new Error(
-// 		// 			`Handler decorator returned invalid result, undecorated with id ${args.handler.id} and type ${args.handler.type} decorated to id ${result.handler.id} and type ${result.handler.type}`,
-// 		// 		)
-// 		// 	}
-// 		//
-// 		// 	return result
-// 		// }
-// 		//
-// 		// return isThenable(maybeResult)
-// 		// 	? maybeResult.then(validate)
-// 		// 	: validate(maybeResult)
-// 	}
-// }
+const persistMediaItem = async (
+	data: Meta | MetaPreview,
+): Promise<Meta | MetaPreview> => {
+	try {
+		const mediaStorage = plugin.app.storage.media
+		let existingData: MetaPreview | Meta | null = null
+		let existingMetadata: StorageOptions | undefined
 
-// TODO add Decorates the meta to include data from the catalog if omitted
+		for (const id of data.ids) {
+			if (await mediaStorage.exists(id)) {
+				existingMetadata = await mediaStorage.readMetadataById(id)
 
-// TODO verify that this is working correctly
+				const rawData = await mediaStorage.readById(
+					id,
+					existingMetadata,
+				)
+
+				existingData = rawData ? JSON.parse(rawData as string) : null
+
+				break
+			}
+		}
+
+		const mergedIds = Array.from(
+			new Set([...(existingData?.ids ?? []), ...(data.ids ?? [])]),
+		)
+
+		const finalData = {
+			...existingData,
+			...data,
+			ids: mergedIds,
+		}
+
+		await mediaStorage.write(
+			mergedIds,
+			JSON.stringify(finalData),
+			existingMetadata,
+		)
+
+		return finalData
+	} catch (e) {
+		console.error(`Failed to process meta/preview for [${data.ids}]: ${e}`)
+	}
+	return data
+}
+
 function decoratorHandlerCallbackVerifier(
 	callback: (
 		args: DecoratorHandlerArgs,
