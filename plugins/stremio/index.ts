@@ -276,7 +276,7 @@ function defineCatalogs(createdPlugin: Plugin, manifest: StremioManifest) {
 						"/" +
 						catalog.id
 
-					// Using catalogState since it doesn't include skip, we need realSkip and want to avoid items like preferredPageSize also
+					// Using catalogState since it doesn't include skip, we need realSkip and want to avoid items like preferredPageSize also since that is internal api rather than stremio api
 					if (catalogState.options) {
 						newUrl +=
 							"/" +
@@ -423,11 +423,20 @@ function mapMeta(metas: StremioCatalogEntryResponse[]) {
 			return idType
 		}
 
-		const ids = [`unknown:${formatIdValue(meta.id)}`]
+		const ids = []
 		for (const [key, value] of Object.entries(meta)) {
 			const idType = formatIdKey(key)
+			let idValue: string | null = null
+			if (typeof value === "string") {
+				idValue = formatIdValue(value) ?? null
+			}
 
-			if (!idType) {
+			if (!idType || !idValue) {
+				if (plugin.app.isDev) {
+					console.warn(
+						`Entry with id ${meta.id} has unknown pattern, failed to resolve to valid id, id will be ignored`,
+					)
+				}
 				continue
 			}
 

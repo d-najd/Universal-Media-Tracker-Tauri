@@ -151,12 +151,16 @@ const persistMediaItem = async (
 
 		for (const id of data.ids) {
 			if (await mediaStorage.exists(id)) {
+				console.warn("EXISTS")
 				existingMetadata = await mediaStorage.readMetadataById(id)
+				console.warn("META EXISTS")
 
 				const rawData = await mediaStorage.readById(
+					// TODO if existing metadata is passed this fails????
 					id,
-					existingMetadata,
 				)
+
+				console.warn("DATA EXISTS")
 
 				existingData = rawData ? JSON.parse(rawData as string) : null
 
