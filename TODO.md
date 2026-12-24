@@ -8,3 +8,4 @@
 - Move unnecessary stuff from the SDK to the main app (storage)
 - Dev mode handling
 - Add decorators for common stuff
+- Move src/app/plugins/js to public/ as it can be accessed without vite

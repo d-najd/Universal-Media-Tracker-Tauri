@@ -4,6 +4,15 @@ import path from "path"
 import { globalExternals } from "@fal-works/esbuild-plugin-global-externals"
 
 const dir = "plugins"
+const outDir = "public/plugins/bundled"
+
+if (fs.existsSync(outDir)) {
+	for (const file of fs.readdirSync(outDir)) {
+		if (file !== "README.md") {
+			fs.rmSync(path.join(outDir, file), { recursive: true, force: true })
+		}
+	}
+}
 
 for (const folder of fs.readdirSync(dir)) {
 	const indexPath = path.join(dir, folder, "index.ts")
@@ -54,8 +63,8 @@ for (const folder of fs.readdirSync(dir)) {
 		platform: "node",
 		format: "esm",
 		sourcemap: false,
-		minify: false,
-		outfile: path.join("src/app/plugins/js", `${folder}.js`),
+		minify: true,
+		outfile: path.join(`public/plugins/bundled/${folder}/index.mjs`),
 		jsx: "transform",
 	})
 }

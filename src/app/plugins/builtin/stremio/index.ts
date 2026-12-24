@@ -434,6 +434,7 @@ function mapMeta(metas: StremioCatalogEntryResponse[]) {
 			if (!idType || !idValue) {
 				if (plugin.app.isDev) {
 					console.warn(
+						// TODO this happens for every single entry!
 						`Entry with id ${meta.id} has unknown pattern, failed to resolve to valid id, id will be ignored`,
 					)
 				}

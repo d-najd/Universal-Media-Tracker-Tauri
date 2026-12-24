@@ -7,8 +7,8 @@ import {
 
 const options: PluginConfig = {
 	logo: "",
-	id: "builtin-plugin-loader",
-	name: "Builtin Plugin Loader",
+	id: "bundled-plugin-source",
+	name: "Bundled Plugin Source",
 	version: "0.0.1",
 	// status: "enabled",
 	// url: "localhost",
@@ -25,30 +25,15 @@ plugin.definePluginSourceHandler({
 		args: PluginSourceHandlerArgs,
 	): Promise<PluginSourceHandlerResponse> {
 		const url = args.url
-		if (!url.startsWith("/src/app/plugins/")) {
+		if (!url.startsWith("/plugins/bundled/")) {
 			return { status: "skip" }
 		}
 
 		try {
-			// eslint-disable-next-line @typescript-eslint/no-explicit-any
-			const module = (await import(/* @vite-ignore */ url)) as any
-			const plugin: Plugin = module.default
+			const bundleUrl = `${url}/index.mjs`
 
-			if (!plugin) {
-				return { status: "invalid", reason: "No default export found" }
-			}
-
-			const config = plugin.config
-
-			if (!config) {
-				return {
-					status: "invalid",
-					reason: "failed to read plugin config",
-				}
-			}
-
-			const code = (await import(/* @vite-ignore */ url + "?raw"))
-				.default as string
+			const response = await fetch(bundleUrl)
+			const code = await response.text()
 			return { status: "valid", code: code }
 		} catch (err: unknown) {
 			if (err instanceof Error) {
