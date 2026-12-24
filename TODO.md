@@ -11,6 +11,7 @@
 
 - Other things that need to be completed for the next version bump
     - Deduplication, caching and page size handling across all catalog and meta handlers
+    - Update DECISIONS.md
 
 - Due to this the following changes seem good
     - Deduplication and other stuff such as storing cache and other stuff will be done in internal-core with decorator for catalog and meta
