@@ -1,5 +1,6 @@
 // TODO add tests to check whether there are race conditions for removing/writing something
 // TODO add test whether recreating idstorage at same path will work properly
+// TODO make this transactional, perhaps with function like await storage.asTranscation(() => {}), like that instead of start and commit transaction since if transaction is not commited entire app will freeze
 
 import {
 	StoredData,
