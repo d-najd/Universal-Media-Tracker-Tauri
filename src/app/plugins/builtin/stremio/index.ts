@@ -287,6 +287,7 @@ function defineCatalogs(createdPlugin: Plugin, manifest: StremioManifest) {
 					newUrl += `&skip=${catalogState.realSkip}`
 					newUrl += ".json"
 
+					// TODO move the de-duplication, realskip and other data to the middleware, make sure that de-duplication works per handler not shared for all as one list!
 					catalogState.realSkip += STREMIO_PAGE_SIZE
 
 					const result = (await (
@@ -432,12 +433,7 @@ function mapMeta(metas: StremioCatalogEntryResponse[]) {
 			}
 
 			if (!idType || !idValue) {
-				if (plugin.app.isDev) {
-					console.warn(
-						// TODO this happens for every single entry!
-						`Entry with id ${meta.id} has unknown pattern, failed to resolve to valid id, id will be ignored`,
-					)
-				}
+				// Entry in meta is not an id entry, move to next
 				continue
 			}
 

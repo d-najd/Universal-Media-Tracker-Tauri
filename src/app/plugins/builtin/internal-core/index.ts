@@ -104,6 +104,7 @@ function catalogMiddleware(
 					entry,
 				)) as MetaPreview
 				processedEntries.push(presistedMeta)
+				// processedEntries.push(entry)
 			}
 
 			return {
@@ -152,6 +153,8 @@ const persistMediaItem = async (
 		for (const id of data.ids) {
 			if (await mediaStorage.exists(id)) {
 				console.warn("EXISTS")
+				console.error(data)
+				console.warn(data.ids)
 				existingMetadata = await mediaStorage.readMetadataById(id)
 				console.warn("META EXISTS")
 
@@ -164,6 +167,18 @@ const persistMediaItem = async (
 
 				existingData = rawData ? JSON.parse(rawData as string) : null
 
+				console.error("EXISTING WAS")
+				console.error(existingData?.ids)
+
+				console.error("MERGED IS")
+
+				const mergedIds = Array.from(
+					new Set([
+						...(existingData?.ids ?? []),
+						...(data.ids ?? []),
+					]),
+				)
+				console.error(mergedIds)
 				break
 			}
 		}
