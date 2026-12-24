@@ -14,7 +14,7 @@ export const builtInPlugins = [
 ]
 
 const base = "/plugins/bundled/"
-const basePlugins = [
+const basePlugins: string[] = [
 	// `${base}default-ui`
 ]
 
