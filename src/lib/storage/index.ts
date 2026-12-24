@@ -1,5 +1,6 @@
-import { DirIdStorage, StorageApi } from "@d-najd/universal-media-tracker-sdk"
+import { StorageApi } from "@d-najd/universal-media-tracker-sdk"
 import IDBDirStorage from "./directory-storage/IDBDirStorage"
+import DirIdStorage from "./id-storage/DirIdStorage"
 
 let storageApi: StorageApi | null = null
 
@@ -10,6 +11,10 @@ export async function getStorage(): Promise<StorageApi> {
 		storageApi = {
 			paths: pathsApi,
 			media: mediaApi,
+			factory: {
+				createDirIdStorage: (storage, name) =>
+					DirIdStorage.create(storage, name),
+			},
 		}
 	}
 

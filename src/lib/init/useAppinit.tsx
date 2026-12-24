@@ -1,7 +1,7 @@
 import initAppGlobals from "./initGlobals"
 
 import { useEffect, useState } from "react"
-import PluginManagerStore from "../plugin-loader/PluginManagerStore"
+import { bootstrapPlugins } from "../plugin-loader/pluginBootstrap"
 import { useRouteStore } from "../plugin-loader/useRouteStore"
 
 let coreInitialized = false
@@ -32,7 +32,7 @@ export function useAppCoreInit(): AppInitState {
 				await initAppGlobals()
 				setTheme()
 
-				await PluginManagerStore.init()
+				await bootstrapPlugins()
 				await generateRoutes()
 
 				coreInitialized = true

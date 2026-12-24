@@ -1,0 +1,4 @@
+- Plugins in this folder can have an debugger attached, and can be raw typescript unbundled files
+- Plugins in this folder don't go through standard validation, and are not persisted in storage
+- This folder is for plugins that can't be loaded through normal means
+- Currently plugins in this folder are always loaded before public/plugins/bundled but this will be changed in the future TODO

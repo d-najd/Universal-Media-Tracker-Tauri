@@ -1,1 +1,1 @@
-# Contains base plugins, like the default UI
+# Contains base plugins that are to be bundled and put into public/plugins/bundled folder

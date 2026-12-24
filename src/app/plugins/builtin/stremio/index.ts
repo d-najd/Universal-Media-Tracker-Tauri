@@ -1,10 +1,7 @@
 import {
 	CatalogHandlerArgs,
 	CatalogHandlerResponse,
-	curPluginPath,
-	Meta,
-	MetaHandlerArgs,
-	MetaHandlerResponse,
+	pluginDirPath,
 	MetaPreview,
 	Plugin,
 	PluginConfig,
@@ -98,6 +95,29 @@ const MANIFEST_STRING = "/manifest.json"
 const STREMIO_PAGE_SIZE = 20
 const MAX_UNIQUE_FETCH_FAILED_TIMES = 3
 
+////////////////////// TODO move this in default forced plugin
+
+// Decorates the meta to include data from the catalog if omitted
+
+// TODO handle decorators in the app
+// const e: CreateHandlerDecorator = {
+// 	async callback(
+// 		args: HandlerDecoratorArgs,
+// 	): Promise<HandlerDecoratorResponse> {
+// 		const se: HandlerDecoratorResponse = {
+// 			handler: args.handler,
+// 		}
+//
+// 		return se
+// 	},
+// }
+
+// plugin.defineHandlerDecorator({
+//
+// })
+
+/////////////////
+
 plugin.definePluginFactoryHandler({
 	async callback(
 		args: PluginFactoryHandlerArgs,
@@ -134,12 +154,19 @@ plugin.definePluginFactoryHandler({
 const getCatalogStatePath = (
 	pluginConfig: PluginConfig,
 	catalog: StremioCatalogEntry,
-) => curPluginPath(pluginConfig) + "/" + catalog.id + "/" + "catalogState.json"
+) =>
+	pluginDirPath(pluginConfig.id) +
+	"/" +
+	catalog.id +
+	"/" +
+	"catalogState.json"
 
 const catalogStateStorageOptions: Partial<StorageOptions> = {
 	policy: "session",
 }
 
+// TODO this perhaps can be included with decorator by default for the catalog handler, by that I mean checking whether catalog with the same settings is requested multiple times
+// based on the settings, so basically if we ask for items 20-40 2 times in row instead of this there will be caching layer with decorator (may not work with realSkip fully?)
 async function syncCatalogState(
 	plugin: Plugin,
 	catalog: StremioCatalogEntry,
@@ -147,8 +174,7 @@ async function syncCatalogState(
 ) {
 	const paths = plugin.app.storage.paths
 
-	let optionsCopy = args.options ?? []
-	optionsCopy = optionsCopy.filter(
+	const optionsCopy = [...(args.options ?? [])].filter(
 		(opt) => opt.name !== "skip" && opt.name !== "preferredPageSize",
 	)
 
@@ -182,9 +208,6 @@ async function syncCatalogState(
 	) {
 		return previousCatalogState
 	}
-
-	console.error("OVERRIDING CATALOG STATE")
-	console.error(cleanCatalogState.realSkip)
 
 	await paths.write(
 		catalogStatePath,
@@ -236,9 +259,6 @@ function defineCatalogs(createdPlugin: Plugin, manifest: StremioManifest) {
 					args,
 				)
 
-				console.error("SYNCED STATE ")
-				console.error(catalogState)
-
 				const pageSize = args!.options!.find(
 					(o) => o.name === "preferredPageSize",
 				)!.input as number
@@ -246,9 +266,6 @@ function defineCatalogs(createdPlugin: Plugin, manifest: StremioManifest) {
 				const skip = args!.options!.find((o) => o.name === "skip")!
 					.input as number
 
-				console.error(
-					`ARGS ARE ${skip} ${pageSize} ${catalogState.realSkip}`,
-				)
 				let failedFetchTimes = 0
 
 				while (catalogState.fetchedItems.length < skip + pageSize) {
@@ -259,7 +276,7 @@ function defineCatalogs(createdPlugin: Plugin, manifest: StremioManifest) {
 						"/" +
 						catalog.id
 
-					// Using catalogState since it doesn't include skip, we need realSkip and want to avoid items like preferredPageSize also
+					// Using catalogState since it doesn't include skip, we need realSkip and want to avoid items like preferredPageSize also since that is internal api rather than stremio api
 					if (catalogState.options) {
 						newUrl +=
 							"/" +
@@ -270,6 +287,7 @@ function defineCatalogs(createdPlugin: Plugin, manifest: StremioManifest) {
 					newUrl += `&skip=${catalogState.realSkip}`
 					newUrl += ".json"
 
+					// TODO move the de-duplication, realskip and other data to the middleware, make sure that de-duplication works per handler not shared for all as one list!
 					catalogState.realSkip += STREMIO_PAGE_SIZE
 
 					const result = (await (
@@ -307,14 +325,12 @@ function defineCatalogs(createdPlugin: Plugin, manifest: StremioManifest) {
 					createdPlugin.config,
 					catalog,
 				)
+
 				await paths.write(
 					catalogStatePath,
 					JSON.stringify(catalogState),
 					catalogStateStorageOptions,
 				)
-
-				console.error("RETURNING ")
-				console.error(itemsToReturn)
 
 				return {
 					data: itemsToReturn,
@@ -335,56 +351,56 @@ async function removeDuplicateMeta(
 	)
 }
 
-function defineMetas(pluginCreated: Plugin, manifest: StremioManifest) {
-	if (!manifest.resources.some((o) => o === "meta")) return
-
-	for (const type of manifest.types) {
-		pluginCreated.defineMetaHandler({
-			resourceType: type,
-			async callback(
-				args: MetaHandlerArgs,
-			): Promise<MetaHandlerResponse> {
-				const urlExceptManifest = inputArgs.url.slice(
-					0,
-					-MANIFEST_STRING.length,
-				)
-
-				let newUrl =
-					urlExceptManifest + "/meta/" + type + "/" + args.metaId
-				if (args.options) {
-					newUrl +=
-						"/" +
-						args.options
-							.map((o) => o.name + "=" + o.input)
-							.join("&")
-				}
-				newUrl += ".json"
-
-				console.error("METAS " + newUrl)
-
-				const result = (await (
-					await fetch(`${newUrl}`)
-				).json()) as StremioMetaResponse
-
-				const meta: Meta = {
-					id: result.meta.id,
-					name: result.meta.name,
-					type: result.meta.type,
-					poster: result.meta.poster,
-					description: result.meta.description,
-					released: result.meta.released,
-					year: result.meta.year,
-					background: result.meta.background,
-					logo: result.meta.logo,
-				}
-
-				return {
-					data: [meta],
-				}
-			},
-		})
-	}
-}
+// function defineMetas(pluginCreated: Plugin, manifest: StremioManifest) {
+// 	if (!manifest.resources.some((o) => o === "meta")) return
+//
+// 	for (const type of manifest.types) {
+// 		pluginCreated.defineMetaHandler({
+// 			resourceType: type,
+// 			async callback(
+// 				args: MetaHandlerArgs,
+// 			): Promise<MetaHandlerResponse> {
+// 				const urlExceptManifest = inputArgs.url.slice(
+// 					0,
+// 					-MANIFEST_STRING.length,
+// 				)
+//
+// 				let newUrl =
+// 					urlExceptManifest + "/meta/" + type + "/" + args.metaId
+// 				if (args.options) {
+// 					newUrl +=
+// 						"/" +
+// 						args.options
+// 							.map((o) => o.name + "=" + o.input)
+// 							.join("&")
+// 				}
+// 				newUrl += ".json"
+//
+// 				console.error("METAS " + newUrl)
+//
+// 				const result = (await (
+// 					await fetch(`${newUrl}`)
+// 				).json()) as StremioMetaResponse
+//
+// 				const meta: Meta = {
+// 					id: result.meta.id,
+// 					name: result.meta.name,
+// 					type: result.meta.type,
+// 					poster: result.meta.poster,
+// 					description: result.meta.description,
+// 					released: result.meta.released,
+// 					year: result.meta.year,
+// 					background: result.meta.background,
+// 					logo: result.meta.logo,
+// 				}
+//
+// 				return {
+// 					data: [meta],
+// 				}
+// 			},
+// 		})
+// 	}
+// }
 
 function mapMeta(metas: StremioCatalogEntryResponse[]) {
 	const mappedData: MetaPreview[] = []
@@ -408,11 +424,16 @@ function mapMeta(metas: StremioCatalogEntryResponse[]) {
 			return idType
 		}
 
-		const ids = [`unknown:${formatIdValue(meta.id)}`]
+		const ids = []
 		for (const [key, value] of Object.entries(meta)) {
 			const idType = formatIdKey(key)
+			let idValue: string | null = null
+			if (typeof value === "string") {
+				idValue = formatIdValue(value) ?? null
+			}
 
-			if (!idType) {
+			if (!idType || !idValue) {
+				// Entry in meta is not an id entry, move to next
 				continue
 			}
 

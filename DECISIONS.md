@@ -37,6 +37,11 @@
 
 # SDK
 
+## Why not merge all the handler types into one type for better intellisense and use type for determining which is which?
+
+- Typescript needs to determine the type, and the type will be an final type like DecoratorHandler or ScreenHandler which is fine but it also needs to be PublicHandler at the same time, and since PublicHandler has string as type it will resolve to either that or a final type which will defeat the whole purpose, the only workaround may be to have a type without PublicHandler but that adds extra api and has all the mentioned other issues
+- Another minor issue extensions of the handler won't work, for example meta and catalog belong to the same sub-type, I.E custom resource and there is no way of that I am aware of that will allow custom sub-types
+
 ## Why is type Meta and MetaPreview type not reliable Mime-Type is preferred
 
 - The user of a plugin may incorrectly tag the media so if Mime-Type and the type match then you can use that to get more data in ui
