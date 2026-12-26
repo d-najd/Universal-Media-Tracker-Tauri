@@ -13,6 +13,8 @@ import { DefaultDirStorageOptions } from "./utils"
 // TODO add tests to check whether there are race conditions for removing/writing something
 // TODO perhaps have another db for each policy for easy removal of one? like session
 // TODO apparently IDBDirStorage works with JSON objects without needing to stringify them, perhaps add that functionality by changing the type for storing to any?
+// TODO because of this ability perhaps make the default DirStorage and all other classes have generic at the class level like <T as any> and then use that T in all the methods
+// that way if user says "this impl is for User or string only" it will work and the user will be able to make it stricter in the class and optionally in methods if they want
 export default class IDBDirStorage implements DirStorage {
 	private constructor(
 		private db: IDBPDatabase,
