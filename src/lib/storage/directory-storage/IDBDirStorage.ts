@@ -12,6 +12,7 @@ import { DefaultDirStorageOptions } from "./utils"
 // TODO make completely transactional somehow...
 // TODO add tests to check whether there are race conditions for removing/writing something
 // TODO perhaps have another db for each policy for easy removal of one? like session
+// TODO apparently IDBDirStorage works with JSON objects without needing to stringify them, perhaps add that functionality by changing the type for storing to any?
 export default class IDBDirStorage implements DirStorage {
 	private constructor(
 		private db: IDBPDatabase,
