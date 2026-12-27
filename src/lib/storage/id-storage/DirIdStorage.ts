@@ -267,7 +267,7 @@ export default class DirIdStorage implements IdStorage {
 
 		await this.dirStorage.write(
 			this.idIndexMapPath(),
-			JSON.stringify(idIndexMap),
+			idIndexMap,
 			idMapOptions,
 		)
 	}
@@ -280,10 +280,7 @@ export default class DirIdStorage implements IdStorage {
 				this.idIndexMapPath(),
 				options,
 			)
-			return (await JSON.parse(rawPreviousIdData as string)) as Record<
-				string,
-				string
-			>
+			return rawPreviousIdData as Record<string, string>
 		} catch {
 			// TODO only catch on file not exists
 			return {}

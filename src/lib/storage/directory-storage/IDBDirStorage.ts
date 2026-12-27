@@ -148,10 +148,12 @@ export default class IDBDirStorage implements DirStorage {
 			`Metadata not found: ${path} with options ${options}`,
 		)
 
-		const val = await this.db.get(this.storeName, metaKey)
-		if (val === undefined) throw error
+		const parsed = (await this.db.get(
+			this.storeName,
+			metaKey,
+		)) as DirStorageOptions
+		if (parsed === undefined) throw error
 
-		const parsed = (await JSON.parse(val)) as DirStorageOptions
 		if (policies.some((o) => o === parsed.policy)) return parsed
 
 		throw error
@@ -204,7 +206,7 @@ export default class IDBDirStorage implements DirStorage {
 		optionsResolved.policy = prevPolicy
 		await Promise.all([
 			tx.store.put(data, key),
-			tx.store.put(JSON.stringify(optionsResolved), metaKey),
+			tx.store.put(optionsResolved, metaKey),
 		])
 		await tx.done
 	}

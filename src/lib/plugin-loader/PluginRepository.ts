@@ -10,7 +10,7 @@ import {
 import PluginManifest from "./types/PluginManifest"
 import LocalPluginConfig from "./types/LocalPluginConfig"
 
-export default class PluginRegistry {
+export default class PluginRepository {
 	constructor(private dirStorage: DirStorage) {}
 
 	// Default if missing
@@ -24,33 +24,33 @@ export default class PluginRegistry {
 			await this.writeManifest(this.defaultManifest())
 		}
 
-		const manifestString = (await this.dirStorage.read(
+		const manifest = await this.dirStorage.read(
 			pluginsManifestFilePath(),
 			this.storageOptions(),
-		)) as string
-		return JSON.parse(manifestString)
+		)
+		return manifest as PluginManifest
 	}
 
 	async writeManifest(manifest: PluginManifest): Promise<void> {
 		await this.dirStorage.write(
 			pluginsManifestFilePath(),
-			JSON.stringify(manifest),
+			manifest,
 			this.storageOptions(),
 		)
 	}
 
 	async readConfig(id: string): Promise<LocalPluginConfig> {
-		const configString = (await this.dirStorage.read(
+		const config = await this.dirStorage.read(
 			pluginLocalConfigFilePath(id),
 			this.storageOptions(),
-		)) as string
-		return JSON.parse(configString)
+		)
+		return config as LocalPluginConfig
 	}
 
 	async writeConfig(config: LocalPluginConfig): Promise<void> {
 		await this.dirStorage.write(
 			pluginLocalConfigFilePath(config.id),
-			JSON.stringify(config),
+			config,
 			this.storageOptions(),
 		)
 	}
