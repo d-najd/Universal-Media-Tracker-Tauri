@@ -245,98 +245,139 @@ function defineCatalogs(createdPlugin: Plugin, manifest: StremioManifest) {
 			async callback(
 				args: CatalogHandlerArgs,
 			): Promise<CatalogHandlerResponse> {
-				// const size = args.pageSize ?? 20
 				const urlExceptManifest = inputArgs.url.slice(
 					0,
 					-MANIFEST_STRING.length,
 				)
 
-				const paths = createdPlugin.app.storage.paths
+				let newUrl =
+					urlExceptManifest +
+					"/catalog/" +
+					catalog.type +
+					"/" +
+					catalog.id
 
-				const catalogState = await syncCatalogState(
-					createdPlugin,
-					catalog,
-					args,
-				)
-
-				const pageSize = args!.options!.find(
-					(o) => o.name === "pageSize",
-				)!.input as number
-
-				const skip = args!.options!.find((o) => o.name === "skip")!
-					.input as number
-
-				let failedFetchTimes = 0
-
-				while (catalogState.fetchedItems.length < skip + pageSize) {
-					let newUrl =
-						urlExceptManifest +
-						"/catalog/" +
-						catalog.type +
+				if (args.options) {
+					newUrl +=
 						"/" +
-						catalog.id
-
-					// Using catalogState since it doesn't include skip, we need realSkip and want to avoid items like pageSize also since that is internal api rather than stremio api
-					if (catalogState.options) {
-						newUrl +=
-							"/" +
-							catalogState.options
-								.map((o) => o.name + "=" + o.input)
-								.join("&")
-					}
-					newUrl += `&skip=${catalogState.realSkip}`
-					newUrl += ".json"
-
-					// TODO move the de-duplication, realskip and other data to the middleware, make sure that de-duplication works per handler not shared for all as one list!
-					catalogState.realSkip += STREMIO_PAGE_SIZE
-
-					const result = (await (
-						await fetch(`${newUrl}`)
-					).json()) as StremioCatalogResponse
-
-					let mappedData = mapMeta(result.metas)
-
-					mappedData = await removeDuplicateMeta(
-						mappedData,
-						catalogState,
-					)
-
-					if (mappedData.length === 0) {
-						failedFetchTimes += 1
-
-						if (
-							failedFetchTimes === MAX_UNIQUE_FETCH_FAILED_TIMES
-						) {
-							break
-						}
-					} else {
-						failedFetchTimes = 0
-					}
-
-					catalogState.fetchedItems.push(...mappedData)
+						args.options
+							.map((o) => o.name + "=" + o.input)
+							.join("&")
 				}
+				newUrl += ".json"
 
-				const itemsToReturn = catalogState.fetchedItems.slice(
-					skip,
-					skip + pageSize,
-				)
+				const response = (await (
+					await fetch(`${newUrl}`)
+				).json()) as StremioCatalogResponse
 
-				const catalogStatePath = getCatalogStatePath(
-					createdPlugin.config,
-					catalog,
-				)
-
-				await paths.write(
-					catalogStatePath,
-					JSON.stringify(catalogState),
-					catalogStateStorageOptions,
-				)
+				const mappedData = mapMeta(response.metas)
 
 				return {
-					data: itemsToReturn,
+					data: mappedData,
 				}
 			},
 		})
+
+		// createdPlugin.defineCatalogHandler({
+		// 	id: catalog.id,
+		// 	name: catalog.name,
+		// 	resourceType: catalog.type,
+		// 	options: options,
+		// 	async callback(
+		// 		args: CatalogHandlerArgs,
+		// 	): Promise<CatalogHandlerResponse> {
+		// 		// const size = args.pageSize ?? 20
+		// 		const urlExceptManifest = inputArgs.url.slice(
+		// 			0,
+		// 			-MANIFEST_STRING.length,
+		// 		)
+		//
+		// 		const paths = createdPlugin.app.storage.paths
+		//
+		// 		const catalogState = await syncCatalogState(
+		// 			createdPlugin,
+		// 			catalog,
+		// 			args,
+		// 		)
+		//
+		// 		const pageSize = args!.options!.find(
+		// 			(o) => o.name === "pageSize",
+		// 		)!.input as number
+		//
+		// 		const skip = args!.options!.find((o) => o.name === "skip")!
+		// 			.input as number
+		//
+		// 		let failedFetchTimes = 0
+		//
+		// 		while (catalogState.fetchedItems.length < skip + pageSize) {
+		// 			let newUrl =
+		// 				urlExceptManifest +
+		// 				"/catalog/" +
+		// 				catalog.type +
+		// 				"/" +
+		// 				catalog.id
+		//
+		// 			// Using catalogState since it doesn't include skip, we need realSkip and want to avoid items like pageSize also since that is internal api rather than stremio api
+		// 			if (catalogState.options) {
+		// 				newUrl +=
+		// 					"/" +
+		// 					catalogState.options
+		// 						.map((o) => o.name + "=" + o.input)
+		// 						.join("&")
+		// 			}
+		// 			newUrl += `&skip=${catalogState.realSkip}`
+		// 			newUrl += ".json"
+		//
+		// 			// TODO move the de-duplication, realskip and other data to the middleware, make sure that de-duplication works per handler not shared for all as one list!
+		// 			catalogState.realSkip += STREMIO_PAGE_SIZE
+		//
+		// 			const result = (await (
+		// 				await fetch(`${newUrl}`)
+		// 			).json()) as StremioCatalogResponse
+		//
+		// 			let mappedData = mapMeta(result.metas)
+		//
+		// 			mappedData = await removeDuplicateMeta(
+		// 				mappedData,
+		// 				catalogState,
+		// 			)
+		//
+		// 			if (mappedData.length === 0) {
+		// 				failedFetchTimes += 1
+		//
+		// 				if (
+		// 					failedFetchTimes === MAX_UNIQUE_FETCH_FAILED_TIMES
+		// 				) {
+		// 					break
+		// 				}
+		// 			} else {
+		// 				failedFetchTimes = 0
+		// 			}
+		//
+		// 			catalogState.fetchedItems.push(...mappedData)
+		// 		}
+		//
+		// 		const itemsToReturn = catalogState.fetchedItems.slice(
+		// 			skip,
+		// 			skip + pageSize,
+		// 		)
+		//
+		// 		const catalogStatePath = getCatalogStatePath(
+		// 			createdPlugin.config,
+		// 			catalog,
+		// 		)
+		//
+		// 		await paths.write(
+		// 			catalogStatePath,
+		// 			JSON.stringify(catalogState),
+		// 			catalogStateStorageOptions,
+		// 		)
+		//
+		// 		return {
+		// 			data: itemsToReturn,
+		// 		}
+		// 	},
+		// })
 	}
 }
 
@@ -437,7 +478,7 @@ function mapMeta(metas: StremioCatalogEntryResponse[]) {
 				continue
 			}
 
-			ids.push(`${idType}:${formatIdValue(value)}`)
+			ids.push(`${idType}-${formatIdValue(value)}`)
 		}
 
 		const metaPreview: MetaPreview = {

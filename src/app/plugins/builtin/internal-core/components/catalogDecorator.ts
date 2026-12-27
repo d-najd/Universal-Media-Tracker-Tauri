@@ -189,3 +189,5 @@ function constructRealArgs(
 function createCompoundKey(ids: readonly string[]): string {
 	return ids.toSorted().join("-")
 }
+
+export default catalogMiddleware

@@ -1,6 +1,4 @@
 import {
-	CatalogHandlerArgs,
-	CatalogHandlerResponse,
 	DecoratorHandlerArgs,
 	DecoratorHandlerResponse,
 	HandlerType,
@@ -10,11 +8,11 @@ import {
 	MetaHandlerArgs,
 	MetaHandlerResponse,
 	MetaPreview,
-	metaPreviewEntryFilePath,
 	Plugin,
 	PluginConfig,
 	StorageOptions,
 } from "@d-najd/universal-media-tracker-sdk"
+import catalogMiddleware from "./components/catalogDecorator"
 
 const options: PluginConfig = {
 	logo: "",
@@ -56,7 +54,10 @@ plugin.defineDecoratorHandler({
 		}
 
 		let decoratedCallback = args.handler.callback
-		decoratedCallback = catalogMiddleware(decoratedCallback)
+		decoratedCallback = catalogMiddleware(
+			decoratedCallback,
+			args.handler.id,
+		)
 
 		return {
 			handler: {
@@ -88,37 +89,13 @@ plugin.defineDecoratorHandler({
 	},
 })
 
-function catalogMiddleware(
-	callback: (
-		args: CatalogHandlerArgs,
-	) => MaybePromise<CatalogHandlerResponse>,
-): (args: CatalogHandlerArgs) => MaybePromise<CatalogHandlerResponse> {
-	return (args: CatalogHandlerArgs): MaybePromise<CatalogHandlerResponse> => {
-		const maybeResult = callback(args)
-
-		const processResult = async (
-			result: CatalogHandlerResponse,
-		): Promise<CatalogHandlerResponse> => {
-			const processedEntries = []
-			for (const entry of result.data) {
-				// const presistedMeta = (await persistMediaItem(
-				// 	entry,
-				// )) as MetaPreview
-				// processedEntries.push(presistedMeta)
-				// processedEntries.push(entry)
-			}
-
-			return {
-				...result,
-				data: processedEntries,
-			}
-		}
-
-		return isThenable(maybeResult)
-			? maybeResult.then(processResult)
-			: processResult(maybeResult)
-	}
-}
+// function catalogMiddleware(
+// 	callback: (
+// 		args: CatalogHandlerArgs,
+// 	) => MaybePromise<CatalogHandlerResponse>,
+// ): (args: CatalogHandlerArgs) => MaybePromise<CatalogHandlerResponse> {
+// 	return catalogMiddleware(callback)
+// }
 
 // TODO needs testing
 function metaMiddleware(
