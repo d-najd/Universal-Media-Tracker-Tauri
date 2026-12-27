@@ -1,24 +1,18 @@
 import {
 	CatalogHandlerArgs,
 	CatalogHandlerResponse,
+	isThenable,
 	MaybePromise,
 	MetaPreview,
 	ResourceBrowseOptionArgs,
-	StorageOptions,
 } from "@d-najd/universal-media-tracker-sdk"
-
-// NOTE the compound id should be handlerId-sorted(ids)
-
-const catalogStateStorageOptions: Partial<StorageOptions> = {
-	policy: "session",
-}
 
 type CatalogState = {
 	// Includes options for searching, except skip, if the options don't match (say user searches with other category) the old state should be wiped
 	options: ResourceBrowseOptionArgs[]
 	// old fetched items, key is compound key of sorted(ids)
 	fetchedItems: Map<string, MetaPreview>
-	// Stemio plugins aren't perfect, sometimes they return duplicates, sometiems they return less items, so we need to keep track of the real skip number
+	// plugins aren't perfect, sometimes they return duplicates, sometiems they return less items, so we need to keep track of the real skip number
 	realSkip: number
 }
 
@@ -37,7 +31,6 @@ function catalogMiddleware(
 ): (args: CatalogHandlerArgs) => MaybePromise<CatalogHandlerResponse> {
 	return (args: CatalogHandlerArgs): MaybePromise<CatalogHandlerResponse> => {
 		const validatedArgs = validateArgs(args)
-
 		const catalogState = syncCatalogState(args, handlerId)
 
 		const pageSize = validatedArgs.options!.find(
@@ -48,9 +41,11 @@ function catalogMiddleware(
 
 		let failedFetchTimes = 0
 
-		while (catalogState.fetchedItems.size < skip + pageSize) {
-			const realArgs = constructRealArgs(args, catalogState)
-			const response = await callback(realArgs)
+		const processBatch = (
+			response: CatalogHandlerResponse,
+		): MaybePromise<CatalogHandlerResponse | boolean> => {
+			catalogState.realSkip =
+				response.data.length ?? DEFAULT_CATALOG_PAGE_SIZE
 
 			const newData = removeDuplicateMetaPreviews(
 				response.data,
@@ -59,9 +54,8 @@ function catalogMiddleware(
 
 			if (newData.length === 0) {
 				failedFetchTimes += 1
-
 				if (failedFetchTimes === MAX_FETCH_FAILED_TIMES) {
-					break
+					return true // break loop indicator
 				}
 			} else {
 				failedFetchTimes = 0
@@ -71,17 +65,47 @@ function catalogMiddleware(
 				const compoundKey = createCompoundKey(item.ids)
 				catalogState.fetchedItems.set(compoundKey, item)
 			}
+
+			return false
 		}
 
-		const itemsToReturn = catalogState.fetchedItems
-			.values()
-			.drop(skip)
-			.take(pageSize)
-			.toArray()
+		const finish = (): CatalogHandlerResponse => {
+			const itemsToReturn = catalogState.fetchedItems
+				.values()
+				.drop(skip)
+				.take(pageSize)
+				.toArray()
 
-		return {
-			data: itemsToReturn,
+			return {
+				data: itemsToReturn,
+			}
 		}
+
+		const nextLoop = (): MaybePromise<CatalogHandlerResponse> => {
+			while (catalogState.fetchedItems.size < skip + pageSize) {
+				const realArgs = constructRealArgs(validatedArgs, catalogState)
+				const maybeResponse = callback(realArgs)
+
+				if (isThenable(maybeResponse)) {
+					return maybeResponse.then((response) => {
+						const shouldBreak = processBatch(response)
+						if (shouldBreak) {
+							return finish()
+						}
+						return nextLoop()
+					})
+				} else {
+					const shouldBreak = processBatch(maybeResponse)
+					if (shouldBreak) {
+						break
+					}
+				}
+			}
+
+			return finish()
+		}
+
+		return nextLoop()
 	}
 }
 
