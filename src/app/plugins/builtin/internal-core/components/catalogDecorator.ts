@@ -19,7 +19,6 @@ type CatalogState = {
 // String is the handler id
 const catalogStates: Map<string, CatalogState> = new Map()
 
-// const MANIFEST_STRING = "/manifest.json"
 const DEFAULT_CATALOG_PAGE_SIZE = 20
 const MAX_FETCH_FAILED_TIMES = 3
 
@@ -31,7 +30,7 @@ function catalogMiddleware(
 ): (args: CatalogHandlerArgs) => MaybePromise<CatalogHandlerResponse> {
 	return (args: CatalogHandlerArgs): MaybePromise<CatalogHandlerResponse> => {
 		const validatedArgs = validateArgs(args)
-		const catalogState = syncCatalogState(args, handlerId)
+		const state = syncCatalogState(args, handlerId)
 
 		const pageSize = validatedArgs.options!.find(
 			(o) => o.name === "pageSize",
@@ -39,125 +38,110 @@ function catalogMiddleware(
 		const skip = validatedArgs.options!.find((o) => o.name === "skip")!
 			.input as number
 
-		let failedFetchTimes = 0
+		let failedAttempts = 0
 
-		const processBatch = (
-			response: CatalogHandlerResponse,
-		): MaybePromise<CatalogHandlerResponse | boolean> => {
-			catalogState.realSkip =
-				response.data.length ?? DEFAULT_CATALOG_PAGE_SIZE
+		const getPagedResult = (): CatalogHandlerResponse => ({
+			data: state.fetchedItems
+				.values()
+				.drop(skip)
+				.take(pageSize)
+				.toArray(),
+		})
 
-			const newData = removeDuplicateMetaPreviews(
-				response.data,
-				catalogState,
-			)
+		const handleResponse = (response: CatalogHandlerResponse): boolean => {
+			const batchSize =
+				response.data.length > 0
+					? response.data.length
+					: DEFAULT_CATALOG_PAGE_SIZE
+			state.realSkip += batchSize
 
-			if (newData.length === 0) {
-				failedFetchTimes += 1
-				if (failedFetchTimes === MAX_FETCH_FAILED_TIMES) {
-					return true // break loop indicator
-				}
+			const newItems = removeDuplicateMetaPreviews(response.data, state)
+
+			if (newItems.length === 0) {
+				failedAttempts++
+				if (failedAttempts >= MAX_FETCH_FAILED_TIMES) return true
 			} else {
-				failedFetchTimes = 0
+				failedAttempts = 0
 			}
 
-			for (const item of newData) {
-				const compoundKey = createCompoundKey(item.ids)
-				catalogState.fetchedItems.set(compoundKey, item)
+			for (const item of newItems) {
+				state.fetchedItems.set(createCompoundKey(item.ids), item)
 			}
 
 			return false
 		}
 
-		const finish = (): CatalogHandlerResponse => {
-			const itemsToReturn = catalogState.fetchedItems
-				.values()
-				.drop(skip)
-				.take(pageSize)
-				.toArray()
+		const resolveLoop = (): MaybePromise<CatalogHandlerResponse> => {
+			while (state.fetchedItems.size < skip + pageSize) {
+				const currentArgs = constructRealArgs(validatedArgs, state)
+				const result = callback(currentArgs)
 
-			return {
-				data: itemsToReturn,
-			}
-		}
-
-		const nextLoop = (): MaybePromise<CatalogHandlerResponse> => {
-			while (catalogState.fetchedItems.size < skip + pageSize) {
-				const realArgs = constructRealArgs(validatedArgs, catalogState)
-				const maybeResponse = callback(realArgs)
-
-				if (isThenable(maybeResponse)) {
-					return maybeResponse.then((response) => {
-						const shouldBreak = processBatch(response)
-						if (shouldBreak) {
-							return finish()
-						}
-						return nextLoop()
+				if (isThenable(result)) {
+					return result.then((response) => {
+						const shouldStop = handleResponse(response)
+						return shouldStop ||
+							state.fetchedItems.size >= skip + pageSize
+							? getPagedResult()
+							: resolveLoop()
 					})
 				} else {
-					const shouldBreak = processBatch(maybeResponse)
-					if (shouldBreak) {
-						break
-					}
+					const shouldStop = handleResponse(result)
+					if (shouldStop) break
 				}
 			}
 
-			return finish()
+			return getPagedResult()
 		}
 
-		return nextLoop()
+		return resolveLoop()
 	}
 }
 
 function removeDuplicateMetaPreviews(
 	mappedData: readonly MetaPreview[],
-	catalogState: CatalogState,
-) {
-	return mappedData.filter((o) => {
-		const compoundKey = createCompoundKey(o.ids)
-
-		return !catalogState.fetchedItems.has(compoundKey)
+	state: CatalogState,
+): MetaPreview[] {
+	return mappedData.filter((item) => {
+		const key = createCompoundKey(item.ids)
+		return !state.fetchedItems.has(key)
 	})
 }
 
-function syncCatalogState(args: CatalogHandlerArgs, handlerId: string) {
-	const optionsCopy = [...(args.options ?? [])].filter(
-		(opt) => opt.name !== "skip" && opt.name !== "pageSize",
-	)
+function syncCatalogState(
+	args: CatalogHandlerArgs,
+	handlerId: string,
+): CatalogState {
+	const currentOptions = [...(args.options ?? [])]
+		.filter((opt) => opt.name !== "skip" && opt.name !== "pageSize")
+		.sort((a, b) => a.name.localeCompare(b.name))
 
-	const previousCatalogState = catalogStates.get(handlerId)
-	if (
-		previousCatalogState &&
-		previousCatalogState.options.length === optionsCopy.length &&
-		optionsCopy.every((o) => previousCatalogState!.options.includes(o))
-	) {
-		return previousCatalogState
-	} else {
-		const cleanCatalogState: CatalogState = {
-			options: optionsCopy,
-			fetchedItems: new Map(),
-			realSkip: 0,
-		}
+	const previousState = catalogStates.get(handlerId)
 
-		catalogStates.set(handlerId, cleanCatalogState)
+	const isSameOptions =
+		previousState &&
+		previousState.options.length === currentOptions.length &&
+		previousState.options.every((prevOpt, idx) => {
+			const currOpt = currentOptions[idx]
+			return (
+				prevOpt.name === currOpt.name && prevOpt.input === currOpt.input
+			)
+		})
 
-		return cleanCatalogState
+	if (isSameOptions) {
+		return previousState
 	}
+
+	const newState: CatalogState = {
+		options: currentOptions,
+		fetchedItems: new Map(),
+		realSkip: 0,
+	}
+
+	catalogStates.set(handlerId, newState)
+	return newState
 }
 
-/**
- * Validate that all the args here are valid such as
- */
 function validateArgs(args: CatalogHandlerArgs): CatalogHandlerArgs {
-	function upsertOption(
-		options: ResourceBrowseOptionArgs[],
-		option: ResourceBrowseOptionArgs,
-	): void {
-		const idx = options.findIndex((o) => o.name === option.name)
-		if (idx === -1) options.push(option)
-		else options[idx] = option
-	}
-
 	const options = [...(args?.options ?? [])]
 
 	if (typeof options.find((o) => o.name === "pageSize")?.input !== "number") {
@@ -176,25 +160,29 @@ function validateArgs(args: CatalogHandlerArgs): CatalogHandlerArgs {
 
 	return {
 		...args,
-		options: options,
+		options,
 	}
 }
 
-/**
- * The real args that will be passed to the callback
- * {validateArgs} is assumed to have been called before
- */
+function upsertOption(
+	options: ResourceBrowseOptionArgs[],
+	option: ResourceBrowseOptionArgs,
+): void {
+	const idx = options.findIndex((o) => o.name === option.name)
+	if (idx === -1) options.push(option)
+	else options[idx] = option
+}
+
 function constructRealArgs(
 	args: CatalogHandlerArgs,
-	catalogState: CatalogState,
-) {
-	let options = [...(args.options ?? [])]
-	options = options.filter((o) => o.name !== "skip")
-	options.push({ name: "skip", input: catalogState.realSkip })
+	state: CatalogState,
+): CatalogHandlerArgs {
+	const options = [...(args.options ?? [])].filter((o) => o.name !== "skip")
+	options.push({ name: "skip", input: state.realSkip })
 
 	return {
 		...args,
-		options: options,
+		options,
 	}
 }
 
