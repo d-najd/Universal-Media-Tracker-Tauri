@@ -1,14 +1,11 @@
 import {
 	CatalogHandlerArgs,
 	CatalogHandlerResponse,
-	catalogStateFilePath,
-	isThenable,
 	MaybePromise,
 	MetaPreview,
 	ResourceBrowseOptionArgs,
 	StorageOptions,
 } from "@d-najd/universal-media-tracker-sdk"
-import plugin from ".."
 
 // NOTE the compound id should be handlerId-sorted(ids)
 
@@ -19,8 +16,8 @@ const catalogStateStorageOptions: Partial<StorageOptions> = {
 type CatalogState = {
 	// Includes options for searching, except skip, if the options don't match (say user searches with other category) the old state should be wiped
 	options: ResourceBrowseOptionArgs[]
-	// old fetched items
-	fetchedItems: MetaPreview[]
+	// old fetched items, key is compound key of sorted(ids)
+	fetchedItems: Map<string, MetaPreview>
 	// Stemio plugins aren't perfect, sometimes they return duplicates, sometiems they return less items, so we need to keep track of the real skip number
 	realSkip: number
 }
@@ -36,41 +33,67 @@ function catalogMiddleware(
 	callback: (
 		args: CatalogHandlerArgs,
 	) => MaybePromise<CatalogHandlerResponse>,
+	handlerId: string,
 ): (args: CatalogHandlerArgs) => MaybePromise<CatalogHandlerResponse> {
 	return (args: CatalogHandlerArgs): MaybePromise<CatalogHandlerResponse> => {
-		// TODO verify with caching layer first before fetching
-		const maybeResult = callback(args)
+		const validatedArgs = validateArgs(args)
 
-		const processResult = async (
-			result: CatalogHandlerResponse,
-		): MaybePromise<CatalogHandlerResponse> => {
-			args.options
+		const catalogState = syncCatalogState(args, handlerId)
 
-			const pageSize = args!.options!.find((o) => o.name === "pageSize")!
-				.input as number
+		const pageSize = validatedArgs.options!.find(
+			(o) => o.name === "pageSize",
+		)!.input as number
+		const skip = validatedArgs.options!.find((o) => o.name === "skip")!
+			.input as number
 
-			const skip = args!.options!.find((o) => o.name === "skip")!
-				.input as number
+		let failedFetchTimes = 0
 
-			// const processedEntries = []
-			// for (const entry of result.data) {
-			// 	// const presistedMeta = (await persistMediaItem(
-			// 	// 	entry,
-			// 	// )) as MetaPreview
-			// 	// processedEntries.push(presistedMeta)
-			// 	// processedEntries.push(entry)
-			// }
-			//
-			// return {
-			// 	...result,
-			// 	data: processedEntries,
-			// }
+		while (catalogState.fetchedItems.size < skip + pageSize) {
+			const realArgs = constructRealArgs(args, catalogState)
+			const response = await callback(realArgs)
+
+			const newData = removeDuplicateMetaPreviews(
+				response.data,
+				catalogState,
+			)
+
+			if (newData.length === 0) {
+				failedFetchTimes += 1
+
+				if (failedFetchTimes === MAX_FETCH_FAILED_TIMES) {
+					break
+				}
+			} else {
+				failedFetchTimes = 0
+			}
+
+			for (const item of newData) {
+				const compoundKey = createCompoundKey(item.ids)
+				catalogState.fetchedItems.set(compoundKey, item)
+			}
 		}
 
-		return isThenable(maybeResult)
-			? maybeResult.then(processResult)
-			: processResult(maybeResult)
+		const itemsToReturn = catalogState.fetchedItems
+			.values()
+			.drop(skip)
+			.take(pageSize)
+			.toArray()
+
+		return {
+			data: itemsToReturn,
+		}
 	}
+}
+
+function removeDuplicateMetaPreviews(
+	mappedData: readonly MetaPreview[],
+	catalogState: CatalogState,
+) {
+	return mappedData.filter((o) => {
+		const compoundKey = createCompoundKey(o.ids)
+
+		return !catalogState.fetchedItems.has(compoundKey)
+	})
 }
 
 function syncCatalogState(args: CatalogHandlerArgs, handlerId: string) {
@@ -88,7 +111,7 @@ function syncCatalogState(args: CatalogHandlerArgs, handlerId: string) {
 	} else {
 		const cleanCatalogState: CatalogState = {
 			options: optionsCopy,
-			fetchedItems: [],
+			fetchedItems: new Map(),
 			realSkip: 0,
 		}
 
@@ -96,4 +119,61 @@ function syncCatalogState(args: CatalogHandlerArgs, handlerId: string) {
 
 		return cleanCatalogState
 	}
+}
+
+/**
+ * Validate that all the args here are valid such as
+ */
+function validateArgs(args: CatalogHandlerArgs): CatalogHandlerArgs {
+	function upsertOption(
+		options: ResourceBrowseOptionArgs[],
+		option: ResourceBrowseOptionArgs,
+	): void {
+		const idx = options.findIndex((o) => o.name === option.name)
+		if (idx === -1) options.push(option)
+		else options[idx] = option
+	}
+
+	const options = [...(args?.options ?? [])]
+
+	if (typeof options.find((o) => o.name === "pageSize")?.input !== "number") {
+		upsertOption(options, {
+			name: "pageSize",
+			input: DEFAULT_CATALOG_PAGE_SIZE,
+		})
+	}
+
+	if (typeof options.find((o) => o.name === "skip")?.input !== "number") {
+		upsertOption(options, {
+			name: "skip",
+			input: 0,
+		})
+	}
+
+	return {
+		...args,
+		options: options,
+	}
+}
+
+/**
+ * The real args that will be passed to the callback
+ * {validateArgs} is assumed to have been called before
+ */
+function constructRealArgs(
+	args: CatalogHandlerArgs,
+	catalogState: CatalogState,
+) {
+	let options = [...(args.options ?? [])]
+	options = options.filter((o) => o.name !== "skip")
+	options.push({ name: "skip", input: catalogState.realSkip })
+
+	return {
+		...args,
+		options: options,
+	}
+}
+
+function createCompoundKey(ids: readonly string[]): string {
+	return ids.toSorted().join("-")
 }
