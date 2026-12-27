@@ -175,7 +175,7 @@ async function syncCatalogState(
 	const paths = plugin.app.storage.paths
 
 	const optionsCopy = [...(args.options ?? [])].filter(
-		(opt) => opt.name !== "skip" && opt.name !== "preferredPageSize",
+		(opt) => opt.name !== "skip" && opt.name !== "pageSize",
 	)
 
 	const cleanCatalogState: CatalogState = {
@@ -260,7 +260,7 @@ function defineCatalogs(createdPlugin: Plugin, manifest: StremioManifest) {
 				)
 
 				const pageSize = args!.options!.find(
-					(o) => o.name === "preferredPageSize",
+					(o) => o.name === "pageSize",
 				)!.input as number
 
 				const skip = args!.options!.find((o) => o.name === "skip")!
@@ -276,7 +276,7 @@ function defineCatalogs(createdPlugin: Plugin, manifest: StremioManifest) {
 						"/" +
 						catalog.id
 
-					// Using catalogState since it doesn't include skip, we need realSkip and want to avoid items like preferredPageSize also since that is internal api rather than stremio api
+					// Using catalogState since it doesn't include skip, we need realSkip and want to avoid items like pageSize also since that is internal api rather than stremio api
 					if (catalogState.options) {
 						newUrl +=
 							"/" +
@@ -407,7 +407,7 @@ function mapMeta(metas: StremioCatalogEntryResponse[]) {
 
 	for (const meta of metas) {
 		const formatIdValue = (value: string) => {
-			return value.split(":").at(-1)
+			return value.split(":").at(-1) // TODO : is invalid for persisting files, perhaps -?
 		}
 
 		const formatIdKey = (key: string) => {

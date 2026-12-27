@@ -25,3 +25,5 @@
                 - Perhaps also make it so that the cache doesn't refresh if you go from page 5 to page 0? needs some thinking and research
     - Perhaps create a small api to generate this id in the sdk? a single function which takes ids and optionally an handler?
     - IDStorage may have to be retired
+    - Perhaps make \*Storage Generic as in class <T extends StorageData> same for the functions inside it, that way the StorageData may be broadened (or reduced but that sounds like bad idea) based on the needs
+    - Perhaps add separate catalog and media storage impl with a type that is returned for both, but most importantly do this to add an index, this needs to be researched whether its good idea to expose those

@@ -54,10 +54,6 @@
 
 - Better flexibility, instead of matching fields which end in \_id or some other odd pattern this seems easier to track
 
-## Why preferred page size instead of strict page size?
-
-- The plugins are responsible for making sure they don't return duplicate data, and the ui will only conclude that it reached end when it gets 0 items from catalog handler, this is because we will have at most 1 more fetch (with 0 items) this way and it will handle items which don't support auto-filling pagination and 1 more fetch shouldn't cause rate limiting issues
-
 ## Storage API
 
 ## Why id based and directory based storage

@@ -10,6 +10,7 @@ import {
 	MetaHandlerArgs,
 	MetaHandlerResponse,
 	MetaPreview,
+	metaPreviewEntryFilePath,
 	Plugin,
 	PluginConfig,
 	StorageOptions,
@@ -100,10 +101,10 @@ function catalogMiddleware(
 		): Promise<CatalogHandlerResponse> => {
 			const processedEntries = []
 			for (const entry of result.data) {
-				const presistedMeta = (await persistMediaItem(
-					entry,
-				)) as MetaPreview
-				processedEntries.push(presistedMeta)
+				// const presistedMeta = (await persistMediaItem(
+				// 	entry,
+				// )) as MetaPreview
+				// processedEntries.push(presistedMeta)
 				// processedEntries.push(entry)
 			}
 
@@ -119,6 +120,7 @@ function catalogMiddleware(
 	}
 }
 
+// TODO needs testing
 function metaMiddleware(
 	callback: (args: MetaHandlerArgs) => MaybePromise<MetaHandlerResponse>,
 ): (args: MetaHandlerArgs) => MaybePromise<MetaHandlerResponse> {
@@ -142,6 +144,19 @@ function metaMiddleware(
 	}
 }
 
+// const persistMediaPreviewItem = async (
+// 	data: Meta,
+// 	handlerId: string,
+// ): Promise<Meta | MetaPreview> => {
+// 	try {
+// 		const paths = plugin.app.storage.paths
+// 		const entryPath = metaPreviewEntryFilePath(handlerId, data.ids)
+//
+// 		paths.write(path, data)
+// 	} catch (e) {}
+// }
+
+// FIXME may need removal
 const persistMediaItem = async (
 	data: Meta | MetaPreview,
 ): Promise<Meta | MetaPreview> => {
@@ -206,6 +221,7 @@ const persistMediaItem = async (
 	return data
 }
 
+// TODO needs testing
 function decoratorHandlerCallbackVerifier(
 	callback: (
 		args: DecoratorHandlerArgs,

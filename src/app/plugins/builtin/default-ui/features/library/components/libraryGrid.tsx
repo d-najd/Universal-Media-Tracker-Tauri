@@ -39,7 +39,7 @@ export default function LibraryGrid({ topbarSize, search }: LibraryGridProps) {
 			const args: ResourceHandlerArgs = {
 				options: [
 					{ name: "skip", input: skipRef.current },
-					{ name: "preferredPageSize", input: 20 },
+					{ name: "pageSize", input: 20 },
 					...(hasSearchOption && search !== ""
 						? [{ name: "search", input: search }]
 						: []),
