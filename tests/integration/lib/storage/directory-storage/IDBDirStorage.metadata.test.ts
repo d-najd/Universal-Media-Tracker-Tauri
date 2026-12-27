@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest"
 import IDBDirStorage from "../../../../../src/lib/storage/directory-storage/IDBDirStorage.ts"
-import DirStorageOptions from "../../../../../src/lib/storage/directory-storage/DirStorageOptions.ts"
+import { DirStorageOptions } from "@d-najd/universal-media-tracker-sdk"
 
 describe("IDBDirStorage.metadata", () => {
 	let storage: IDBDirStorage
