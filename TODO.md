@@ -27,3 +27,9 @@
     - IDStorage may have to be retired
     - Perhaps make \*Storage Generic as in class <T extends StorageData> same for the functions inside it, that way the StorageData may be broadened (or reduced but that sounds like bad idea) based on the needs
     - Perhaps add separate catalog and media storage impl with a type that is returned for both, but most importantly do this to add an index, this needs to be researched whether its good idea to expose those
+
+2nd
+
+- Meta handler should reject incomplete/invalid entries, I.E if it cant find enough data to construct Meta from the catalog and from the returned CreateMeta, do this in the meta decorator thingy
+- Fix the meta handler
+- Very simple visualization for meta
