@@ -89,15 +89,8 @@ plugin.defineDecoratorHandler({
 	},
 })
 
-// function catalogMiddleware(
-// 	callback: (
-// 		args: CatalogHandlerArgs,
-// 	) => MaybePromise<CatalogHandlerResponse>,
-// ): (args: CatalogHandlerArgs) => MaybePromise<CatalogHandlerResponse> {
-// 	return catalogMiddleware(callback)
-// }
-
 // TODO needs testing
+// TODO also validate that all the required fields are present, by that I mean if a meta entry didnt pass
 function metaMiddleware(
 	callback: (args: MetaHandlerArgs) => MaybePromise<MetaHandlerResponse>,
 ): (args: MetaHandlerArgs) => MaybePromise<MetaHandlerResponse> {
